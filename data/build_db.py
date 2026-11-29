@@ -196,6 +196,14 @@ PROVIDER_NAME_MAP: Dict[str, str] = {
     "interev": "InterEV",
     "evedge": "EvEdge",
     "sonolevi": "SonolEvi",
+    # Spelling variants (case, spaces, dashes, parentheses) of one operator.
+    "onev": "ON-EV",
+    "zenenergy": "Zen Energy",
+    "gnrgy": "Gnrgy",
+    "xeed": "XeeD",
+    "scala": "Scala Energy",
+    "energyone": "Energy One",
+    "energyoneadvice": "Energy One",
 }
 
 
