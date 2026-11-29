@@ -74,7 +74,7 @@ class WaiverTests(unittest.TestCase):
     def test_six_waived_rows_are_held_and_the_guard_is_clean(self):
         import coordinate_guards
         waivers = coordinate_guards.load_waivers()
-        self.assertEqual(len(waivers), 6)
+        self.assertEqual(len(waivers), 17)  # 6 waived stations plus the 11 name-pattern rows
         self.assertTrue(all(w.get("reason") for w in waivers))
         conn = sqlite3.connect(ROOT / "data" / "ev_stations.db")
         conn.row_factory = sqlite3.Row

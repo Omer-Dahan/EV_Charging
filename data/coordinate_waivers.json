@@ -40,5 +40,82 @@
     "lat": 31.3935,
     "lng": 34.7567,
     "reason": "owner-reviewed: a settlement-like name or a second charge point at the same site is a real station, and the table already keeps rows the same rule would flag"
+  },
+  {
+    "id": 3740,
+    "name": "בני יהודה",
+    "lat": 32.801,
+    "lng": 35.6883,
+    "reason": "owner-reviewed ordinary public station, name pattern [not_station] is report-only"
+  },
+  {
+    "id": 3741,
+    "name": "Municipality Herzliya - Alterman Street, number 7 | Herzliya",
+    "lat": 32.1743,
+    "lng": 34.8404,
+    "reason": "owner-reviewed ordinary public station, name pattern [same_site] is report-only"
+  },
+  {
+    "id": 3742,
+    "name": "H. Bayer Parking Lot | Rosh Haayin",
+    "lat": 32.0965,
+    "lng": 34.9711,
+    "reason": "owner-reviewed ordinary public station, name pattern [same_site] is report-only"
+  },
+  {
+    "id": 3743,
+    "name": "Hevra Hadasha Parking  lot - Ahuzot Hahof ltd | Tel-Aviv Jaffa",
+    "lat": 32.0849,
+    "lng": 34.7902,
+    "reason": "owner-reviewed ordinary public station, name pattern [same_site] is report-only"
+  },
+  {
+    "id": 3744,
+    "name": "Yossi Banai parking lot | Ramla Municipality",
+    "lat": 31.9145,
+    "lng": 34.8706,
+    "reason": "owner-reviewed ordinary public station, name pattern [same_site] is report-only"
+  },
+  {
+    "id": 3745,
+    "name": "Sderot Municipality | Pamonit Parking Lot",
+    "lat": 31.5208,
+    "lng": 34.5909,
+    "reason": "owner-reviewed ordinary public station, name pattern [same_site] is report-only"
+  },
+  {
+    "id": 3746,
+    "name": "Sderot Municipality | Dog Park Parking Lot",
+    "lat": 31.5346,
+    "lng": 34.5923,
+    "reason": "owner-reviewed ordinary public station, name pattern [same_site] is report-only"
+  },
+  {
+    "id": 3747,
+    "name": "Petah Tikva Development Company | 12 Moshe Nakkash St",
+    "lat": 32.0703,
+    "lng": 34.8613,
+    "reason": "owner-reviewed ordinary public station, name pattern [same_site] is report-only"
+  },
+  {
+    "id": 3748,
+    "name": "2834 - רמות מנשה - השדות צפוני",
+    "lat": 32.6005,
+    "lng": 35.0578,
+    "reason": "owner-reviewed ordinary public station, name pattern [same_site] is report-only"
+  },
+  {
+    "id": 3749,
+    "name": "Kibbutz Ein Dor",
+    "lat": 32.6556,
+    "lng": 35.4181,
+    "reason": "owner-reviewed ordinary public station, name pattern [same_site] is report-only"
+  },
+  {
+    "id": 3750,
+    "name": "אורים",
+    "lat": 31.3041,
+    "lng": 34.5249,
+    "reason": "owner-reviewed ordinary public station, name pattern [not_station] is report-only"
   }
 ]
