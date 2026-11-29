@@ -39,18 +39,20 @@ class IdentityFlagTests(unittest.TestCase):
     def test_flag_set_and_absent(self):
         out = export_rows([
             r(1, "עמדת DC 40KW", "cello,data_gov", 32.0, 34.8),
-            r(2, "Some Mall Parking", "cello", 32.1, 34.9),
+            r(2, "הרצל 5, תל אביב", "cello", 32.1, 34.9),
+            r(4, "מגרש 23", "cello", 32.3, 34.9),
             r(3, "Some Mall Parking", "cello,data_gov,evm", 32.2, 34.9, gov=1),
         ])
         self.assertEqual(out[1]["u"], 1)
-        self.assertEqual(out[2]["u"], 1)
+        self.assertEqual(out[4]["u"], 1)
+        self.assertNotIn("u", out[2])
         self.assertNotIn("u", out[3])
         self.assertEqual(out[3]["g"], 1)
         self.assertNotIn("approx", out[3])
 
     def test_g_and_approx_unchanged(self):
         out = export_rows([r(1, "Some Mall Parking", "cello", gov=1, approx=1)])
-        self.assertEqual((out[1]["g"], out[1]["approx"], out[1]["u"]), (1, 1, 1))
+        self.assertEqual((out[1]["g"], out[1]["approx"], "u" in out[1]), (1, 1, False))
 
 
 if __name__ == "__main__":
