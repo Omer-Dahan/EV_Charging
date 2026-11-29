@@ -47,8 +47,8 @@ def max_power(connectors_short: list[dict]) -> float:
     return max((c["kw"] for c in connectors_short), default=0)
 
 
-def export() -> None:
-    conn = sqlite3.connect(DB_PATH)
+def export(db_path=DB_PATH, out_path=OUT_PATH) -> None:
+    conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     rows = conn.execute(
         """
@@ -80,11 +80,11 @@ def export() -> None:
             station["approx"] = 1
         stations.append(station)
 
-    OUT_PATH.write_text(
+    Path(out_path).write_text(
         json.dumps(stations, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
     )
-    print(f"exported {len(stations)} stations -> {OUT_PATH}")
+    print(f"exported {len(stations)} stations -> {out_path}")
 
 
 if __name__ == "__main__":

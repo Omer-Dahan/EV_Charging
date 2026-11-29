@@ -1961,7 +1961,9 @@ def _print_sample(row: Tuple[Any, ...]) -> None:
 
 
 def main() -> None:
-    build_database(DB_PATH)
+    # A plain rebuild would destroy hand-made state; go through the safe path.
+    from carry_over import rebuild_safely
+    rebuild_safely()
 
 
 if __name__ == "__main__":
