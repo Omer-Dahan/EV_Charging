@@ -7,6 +7,8 @@ mistakes on a coarse free-text address):
   water      the coordinate falls in water (sea, Kinneret, Dead Sea), read from
              data/water_mask.bin, a 1 bit/pixel raster committed once
              (see build_water_mask.py). A point must be about 130 m from land.
+  patterns   four name-based checks (see check_patterns): same_site, marker,
+             not_station, settlement
   mate       a row that only ONE source vouches for, while another feed holds
              the same address (by address text, across Hebrew and Latin
              spelling) only at a coordinate more than MIN_KM away, and no feed
@@ -24,6 +26,7 @@ Usage: python data/coordinate_guards.py [db]   (prints every flagged row; exit 1
 import difflib
 import json
 import math
+import re
 import sqlite3
 import sys
 import zlib
@@ -33,12 +36,15 @@ from typing import Any, Dict, Iterable, List, Optional
 DATA_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(DATA_DIR))
 
-from bad_duplicates import house_number, km, n_sources, street_skeleton  # noqa: E402
+from bad_duplicates import house_number, km, n_sources, norm_provider, street_skeleton  # noqa: E402
+import junk_rows  # noqa: E402
 
 LIVE_DB = DATA_DIR / "ev_stations.db"
 MASK_PATH = DATA_DIR / "water_mask.bin"
 WAIVERS_PATH = DATA_DIR / "coordinate_waivers.json"
 MIN_KM = 2.0
+SAME_SITE_KM = 3.0
+SAME_SITE_RATIO = 0.85
 
 
 class CoordinateGuardError(Exception):
@@ -158,6 +164,82 @@ def check_rows(rows: Iterable[Dict[str, Any]], mates: Iterable[Dict[str, Any]] =
     return findings
 
 
+# ---- name patterns found by hand in a 405-candidate review (see check_patterns) ----
+
+_MARKERS = re.compile(
+    r"(?<![A-Za-z])(tests?|private|staff|employees?\s+only|reserved|reservations?|permitted)(?![A-Za-z])"
+    r"|בדיקה|בדיקות|פרטי|פרטית|פרטיות|לעובדים|עובדי|למורשים|מורשים|בהזמנה|הזמנות|שמור\b",
+    re.IGNORECASE)
+_SPEC = re.compile(r"\b\d+(\.\d+)?\s*(kw|kwh|a|v)\b|\b(ccs2?|chademo|type\s*[12]|j1772|ac|dc)\b\s*\d*$", re.IGNORECASE)
+_BUILDING = re.compile(r"^(מבנה|בניין|בנין|building|bldg)?\s*\d+[א-ת]?$", re.IGNORECASE)
+_NAME_NOISE = {"ישראל", "israel", "תחנת", "טעינה", "עמדת", "חניון", "חניה", "station", "charging", "ev"}
+
+
+def _name_tokens(row: Dict[str, Any]) -> List[str]:
+    city = (row.get("city") or "").strip()
+    text = re.sub(r"[^\w\s]", " ", (row.get("name") or "").lower())
+    toks = [t for t in text.split() if t not in _NAME_NOISE and t != city.lower()]
+    return toks
+
+
+def _same_name(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+    ta, tb = _name_tokens(a), _name_tokens(b)
+    if not ta or not tb:
+        return False
+    return difflib.SequenceMatcher(None, " ".join(ta), " ".join(tb)).ratio() >= SAME_SITE_RATIO
+
+
+def check_patterns(rows: Iterable[Dict[str, Any]], centers: Optional[Dict[str, Any]] = None,
+                   same_site_km: float = SAME_SITE_KM, max_km: float = junk_rows.MAX_KM) -> List[Dict[str, Any]]:
+    """Name-based findings: same_site, marker, not_station, settlement.
+
+    same_site     same operator, normalised name alike, within same_site_km of a row kept
+                  (the lower id of the pair is kept, the later one is reported)
+    marker        name carries a test, private, workplace, reservations or permitted-users marker
+    not_station   the name is a settlement alone, a technical specification or a bare building number
+    settlement    the name's trailing settlement is more than max_km from the coordinate
+    """
+    rows = list(rows)
+    centers = junk_rows.load_city_centers() if centers is None else centers
+    findings = []
+
+    def add(r, signal, reason, **extra):
+        findings.append({"id": r.get("id"), "name": r.get("name"), "address": r.get("address"),
+                         "lat": r.get("lat"), "lng": r.get("lng"), "signal": signal, "reason": reason, **extra})
+
+    by_op: Dict[str, List[Dict[str, Any]]] = {}
+    for r in rows:
+        name = (r.get("name") or "").strip()
+        bare = re.sub(r"[,\s]*(ישראל|israel)\s*$", "", name, flags=re.IGNORECASE).strip(" ,")
+        m = _MARKERS.search(name)
+        if m:
+            add(r, "marker", f"name carries the marker {m.group(0)!r}")
+            continue
+        if bare in centers or _SPEC.search(bare) or _BUILDING.match(bare):
+            add(r, "not_station", "name is a settlement alone, a technical specification or a bare building number")
+            continue
+        if r.get("lat") is None or r.get("lng") is None:
+            continue
+        city = junk_rows.named_settlement(name, centers)
+        if city:
+            d = km(r["lat"], r["lng"], centers[city]["lat"], centers[city]["lng"])
+            if d > max_km:
+                add(r, "settlement", f"name carries {city!r} but the coordinate is {d:.0f} km from it", km=round(d, 1))
+                continue
+        op = norm_provider(r)
+        if op:
+            by_op.setdefault(op, []).append(r)
+    for group in by_op.values():
+        group.sort(key=lambda r: (r.get("id") is None, r.get("id")))
+        for i, r in enumerate(group):
+            for k in group[:i]:
+                d = km(r["lat"], r["lng"], k["lat"], k["lng"])
+                if d <= same_site_km and _same_name(r, k):
+                    add(r, "same_site", f"same operator and name as id {k.get('id')}, {d:.2f} km away", km=round(d, 2))
+                    break
+    return findings
+
+
 def load_waivers(path: Path = WAIVERS_PATH) -> List[Dict[str, Any]]:
     path = Path(path)
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
@@ -192,13 +274,27 @@ def assert_clean(rows: List[Dict[str, Any]], mates: Iterable[Dict[str, Any]] = (
         raise CoordinateGuardError(left)
 
 
+def report_patterns(rows: List[Dict[str, Any]], samples: int = 8) -> Dict[str, int]:
+    """Print how many rows each name pattern catches, with samples, so false positives are judged."""
+    found = check_patterns(rows)
+    counts = {}
+    for sig in ("same_site", "marker", "not_station", "settlement"):
+        hit = [f for f in found if f["signal"] == sig]
+        counts[sig] = len(hit)
+        print(f"pattern {sig}: {len(hit)} of {len(rows)} rows")
+        for f in hit[:samples]:
+            print(f"    id {f['id']} {f['name']!r}: {f['reason']}")
+    return counts
+
+
 def main() -> None:
     db = sys.argv[1] if len(sys.argv) > 1 else LIVE_DB
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
-    rows = [dict(r) for r in conn.execute("SELECT id, name, address, city, lat, lng, sources FROM locations ORDER BY id")]
+    rows = [dict(r) for r in conn.execute("SELECT id, name, address, city, lat, lng, sources, provider_name FROM locations ORDER BY id")]
     found = check_rows(rows, read_mates(conn))
     conn.close()
+    report_patterns(rows)
     held = unwaived(found, load_waivers())
     print(f"{len(rows)} rows checked, {len(found)} flagged "
           f"({sum(f['signal'] == 'water' for f in found)} water, "

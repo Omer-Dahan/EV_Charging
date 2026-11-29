@@ -114,6 +114,54 @@ class BlockingTests(unittest.TestCase):
             self.assertFalse(out.exists())
 
 
+def prow(id, name, lat=32.0, lng=34.8, op="Pazomat", city="חיפה"):
+    return {"id": id, "name": name, "address": "", "city": city, "lat": lat, "lng": lng, "provider_name": op}
+
+
+CENTERS = {"אשקלון": {"lat": 31.669, "lng": 34.571}, "תל אביב": {"lat": 32.0853, "lng": 34.7818}}
+
+
+def signals(rows, signal):
+    return [f["id"] for f in cg.check_patterns(rows, CENTERS) if f["signal"] == signal]
+
+
+class NamePatternTests(unittest.TestCase):
+    def test_same_site_same_operator_within_3km(self):
+        rows = [prow(1, "פז הרכבת 2"), prow(2, "פז הרכבת 2 ", lat=32.02)]
+        self.assertEqual(signals(rows, "same_site"), [2])
+
+    def test_same_site_not_for_other_operator_or_far_away(self):
+        rows = [prow(1, "פז הרכבת 2"), prow(2, "פז הרכבת 2", op="Other"), prow(3, "פז הרכבת 2", lat=32.1)]
+        self.assertEqual(signals(rows, "same_site"), [])
+
+    def test_marker_name_is_rejected(self):
+        rows = [prow(1, "Autel Tests"), prow(2, "חניון לעובדים בלבד"), prow(3, "Mall Reservations")]
+        self.assertEqual(signals(rows, "marker"), [1, 2, 3])
+
+    def test_marker_ignores_ordinary_name(self):
+        self.assertEqual(signals([prow(1, "פז - הרכבת 2, חיפה")], "marker"), [])
+
+    def test_not_station_names(self):
+        rows = [prow(1, "אשקלון"), prow(2, "CCS2 150kW"), prow(3, "12")]
+        self.assertEqual(signals(rows, "not_station"), [1, 2, 3])
+
+    def test_not_station_ignores_street_name_with_settlement(self):
+        self.assertEqual(signals([prow(1, "הרכבת 2, אשקלון", lat=31.67, lng=34.57)], "not_station"), [])
+
+    def test_settlement_mismatch_is_reported(self):
+        self.assertEqual(signals([prow(1, "פז - הרכבת 2, אשקלון", lat=32.0853, lng=34.7818)], "settlement"), [1])
+
+    def test_settlement_agreeing_with_coordinate_is_not(self):
+        self.assertEqual(signals([prow(1, "פז - הרכבת 2, אשקלון", lat=31.67, lng=34.57)], "settlement"), [])
+
+    def test_report_prints_counts(self):
+        import contextlib, io
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cg.report_patterns([prow(1, "Autel Tests")])
+        self.assertIn("pattern marker: 1 of 1 rows", buf.getvalue())
+
+
 class CurrentTableTests(unittest.TestCase):
     def test_current_table_has_no_unwaived_flagged_rows(self):
         conn = sqlite3.connect(f"file:{LIVE}?mode=ro", uri=True)
