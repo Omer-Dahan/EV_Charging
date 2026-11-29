@@ -18,6 +18,7 @@ sys.path.insert(0, str(REPO_ROOT / "data"))
 import coordinate_guards  # noqa: E402
 import junk_rows  # noqa: E402
 import provider_names  # noqa: E402
+import unlocated_stations  # noqa: E402
 
 CONNECTOR_SHORT = {
     "CCS2_COMBO": "CCS2",
@@ -66,7 +67,12 @@ def export(db_path=DB_PATH, out_path=OUT_PATH) -> None:
         """.format(provider_id="provider_id" if has_pid else "NULL")
     ).fetchall()
     mates = coordinate_guards.read_mates(conn)
+    unlocated = unlocated_stations.resolve(conn)["left"]
     conn.close()
+    if unlocated:
+        print(f"{len(unlocated)} rows have no coordinates and are not exported:")
+        for u in unlocated:
+            print(f"  {u['name']} | {u['city'] or '-'}")
 
     # Test records, private installations, placeholder and name-contradicted rows are
     # reported and left out; nothing is moved to a guessed coordinate.
