@@ -117,8 +117,8 @@ def export(db_path=DB_PATH, out_path=OUT_PATH) -> None:
     )
     flagged = [st for st in stations if st.get("u")]
     print(f"exported {len(stations)} stations -> {out_path}")
-    print(f"{len(flagged)} rows carry the identity-unconfirmed flag u; sample:")
-    for st in flagged[:5]:
+    print(f"{len(flagged)} rows carry the identity-unconfirmed flag u:")
+    for st in flagged:
         print(f"  {st['id']} | {st['n']} | {st['p']}")
 
 

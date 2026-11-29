@@ -3,7 +3,8 @@
 A doubtful record is shipped with a warning instead of being held back. The flag is set when
   - the name is a specification, a bare number, a plot or building number (generic_name), or
   - the `identity_unconfirmed` column marks it (a landmark name cannot be detected by pattern), or
-  - a single source reports the row and no other feed corroborates it.
+A single source alone does not set it: that is the normal shape of this table. A row that survived
+on one source is flagged only through the two conditions above (its name identifies nothing).
 It does not change `g` or `approx`.
 """
 import re
@@ -21,9 +22,5 @@ def generic_name(name) -> bool:
     return not rest
 
 
-def single_source(sources) -> bool:
-    return len([s for s in (sources or "").split(",") if s.strip()]) == 1
-
-
 def is_unconfirmed(name, sources, marked=0) -> bool:
-    return bool(marked) or generic_name(name) or single_source(sources)
+    return bool(marked) or generic_name(name)
