@@ -7,11 +7,15 @@
 """
 import json
 import sqlite3
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = REPO_ROOT / "data" / "ev_stations.db"
 OUT_PATH = Path(__file__).resolve().parent / "stations.json"
+
+sys.path.insert(0, str(REPO_ROOT / "data"))
+import coordinate_guards  # noqa: E402
 
 CONNECTOR_SHORT = {
     "CCS2_COMBO": "CCS2",
@@ -53,12 +57,16 @@ def export(db_path=DB_PATH, out_path=OUT_PATH) -> None:
     rows = conn.execute(
         """
         SELECT id, name, address, city, lat, lng, provider_name,
-               max_per_kwh, connectors, is_gov_official, approx
+               max_per_kwh, connectors, is_gov_official, approx, sources
         FROM locations
         WHERE lat IS NOT NULL AND lng IS NOT NULL
         """
     ).fetchall()
+    mates = coordinate_guards.read_mates(conn)
     conn.close()
+
+    # Blocking: a row in water, or contradicted by another feed, must not ship silently.
+    coordinate_guards.assert_clean([dict(r) for r in rows], mates)
 
     stations = []
     for row in rows:
