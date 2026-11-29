@@ -69,5 +69,23 @@ class InsertCandidatesTests(unittest.TestCase):
         self.assertTrue(all(r["approx"] == 1 for r in res["insert"] if "," not in r["sources"]))
 
 
+class WaiverTests(unittest.TestCase):
+    @unittest.skipUnless((ROOT / "data" / "ev_stations.db").exists(), "live database not present")
+    def test_six_waived_rows_are_held_and_the_guard_is_clean(self):
+        import coordinate_guards
+        waivers = coordinate_guards.load_waivers()
+        self.assertEqual(len(waivers), 6)
+        self.assertTrue(all(w.get("reason") for w in waivers))
+        conn = sqlite3.connect(ROOT / "data" / "ev_stations.db")
+        conn.row_factory = sqlite3.Row
+        for w in waivers:
+            row = conn.execute("SELECT lat, lng FROM locations WHERE id = ?", (w["id"],)).fetchone()
+            self.assertEqual((round(row["lat"], 4), round(row["lng"], 4)), (w["lat"], w["lng"]))
+        rows = [dict(r) for r in conn.execute(
+            "SELECT id, name, address, city, lat, lng, sources, provider_name FROM locations")]
+        found = coordinate_guards.check_rows(rows, coordinate_guards.read_mates(conn))
+        self.assertEqual(coordinate_guards.unwaived(found, waivers), [])
+
+
 if __name__ == "__main__":
     unittest.main()
