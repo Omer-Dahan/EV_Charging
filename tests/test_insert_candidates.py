@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import sys
 import unittest
@@ -54,6 +55,18 @@ class InsertCandidatesTests(unittest.TestCase):
         self.conn.row_factory = None
         self.assertEqual(self.conn.execute("SELECT provider_name, approx, sources, city FROM locations "
                                            "WHERE id = 2").fetchone(), ("SonolEvi", 1, "cello", "כפר סבא"))
+
+    def test_owner_accepted_file_has_the_expected_shape(self):
+        path = Path.home() / "hermes-briefs" / "ev-candidates-check-accepted.json"
+        if not path.exists():
+            self.skipTest("accepted-candidates file not present")
+        cands = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(len(cands), 65)
+        self.assertTrue(all(c["verdict"] == "ACCEPT" for c in cands))
+        res = self.run_plan(*cands)
+        self.assertEqual(len(res["insert"]) + len(res["duplicates"]) + len(res["rejected"]), 65)
+        self.assertEqual(sum(1 for c in cands if len(set(c["sources"])) == 1), 51)
+        self.assertTrue(all(r["approx"] == 1 for r in res["insert"] if "," not in r["sources"]))
 
 
 if __name__ == "__main__":
