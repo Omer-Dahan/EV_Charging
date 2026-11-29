@@ -1,0 +1,44 @@
+[
+  {
+    "id": 3734,
+    "name": "בלסקי קרית שמונה",
+    "lat": 33.2067,
+    "lng": 35.5699,
+    "reason": "owner-reviewed: a settlement-like name or a second charge point at the same site is a real station, and the table already keeps rows the same rule would flag"
+  },
+  {
+    "id": 3735,
+    "name": "HaOrazim Parking Lot | Netanya Municipality",
+    "lat": 32.323,
+    "lng": 34.8721,
+    "reason": "owner-reviewed: a settlement-like name or a second charge point at the same site is a real station, and the table already keeps rows the same rule would flag"
+  },
+  {
+    "id": 3736,
+    "name": "Gav Yam - Herzeliya - NSO",
+    "lat": 32.1656,
+    "lng": 34.8113,
+    "reason": "owner-reviewed: a settlement-like name or a second charge point at the same site is a real station, and the table already keeps rows the same rule would flag"
+  },
+  {
+    "id": 3737,
+    "name": "אבני איתן",
+    "lat": 32.8245,
+    "lng": 35.7663,
+    "reason": "owner-reviewed: a settlement-like name or a second charge point at the same site is a real station, and the table already keeps rows the same rule would flag"
+  },
+  {
+    "id": 3738,
+    "name": "הרב עובדיה יוסף בית אל",
+    "lat": 31.9429,
+    "lng": 35.2228,
+    "reason": "owner-reviewed: a settlement-like name or a second charge point at the same site is a real station, and the table already keeps rows the same rule would flag"
+  },
+  {
+    "id": 3739,
+    "name": "רהט",
+    "lat": 31.3935,
+    "lng": 34.7567,
+    "reason": "owner-reviewed: a settlement-like name or a second charge point at the same site is a real station, and the table already keeps rows the same rule would flag"
+  }
+]
