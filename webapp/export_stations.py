@@ -17,6 +17,7 @@ OUT_PATH = Path(__file__).resolve().parent / "stations.json"
 sys.path.insert(0, str(REPO_ROOT / "data"))
 import coordinate_guards  # noqa: E402
 import junk_rows  # noqa: E402
+import provider_names  # noqa: E402
 
 CONNECTOR_SHORT = {
     "CCS2_COMBO": "CCS2",
@@ -55,13 +56,14 @@ def max_power(connectors_short: list[dict]) -> float:
 def export(db_path=DB_PATH, out_path=OUT_PATH) -> None:
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
+    has_pid = any(c[1] == "provider_id" for c in conn.execute("PRAGMA table_info(locations)"))
     rows = conn.execute(
         """
-        SELECT id, name, address, city, lat, lng, provider_name,
+        SELECT id, name, address, city, lat, lng, {provider_id} AS provider_id, provider_name,
                max_per_kwh, connectors, is_gov_official, approx, sources
         FROM locations
         WHERE lat IS NOT NULL AND lng IS NOT NULL
-        """
+        """.format(provider_id="provider_id" if has_pid else "NULL")
     ).fetchall()
     mates = coordinate_guards.read_mates(conn)
     conn.close()
@@ -72,6 +74,7 @@ def export(db_path=DB_PATH, out_path=OUT_PATH) -> None:
     if dropped:
         print(junk_rows.format_findings(dropped))
     skip = {f["id"] for f in dropped}
+    skip |= {r["id"] for r in rows if provider_names.is_excluded(r["provider_id"], r["provider_name"])}
     rows = [r for r in rows if r["id"] not in skip]
 
     # Blocking: a row in water, or contradicted by another feed, must not ship silently.
@@ -87,7 +90,7 @@ def export(db_path=DB_PATH, out_path=OUT_PATH) -> None:
             "c": row["city"],
             "lat": round(row["lat"], 6),
             "lng": round(row["lng"], 6),
-            "p": row["provider_name"] or "",
+            "p": provider_names.display_name(row["provider_id"], row["provider_name"]) or "",
             "pr": row["max_per_kwh"],
             "mp": max_power(connectors),
             "cn": connectors,

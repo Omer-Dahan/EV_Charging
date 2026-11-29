@@ -1710,6 +1710,9 @@ def build_database(db_path: str = DB_PATH) -> None:
     if norm_batch:
         cur.executemany("UPDATE locations SET city = ?, provider_name = ? WHERE id = ?", norm_batch)
         conn.commit()
+    import provider_names
+    renamed, removed = provider_names.apply_to_db(conn)
+    print(f"  ✓ שמות מפעילים לפי provider_id: {renamed} שונו, {len(removed)} רשומות בדיקה הוסרו {removed}")
     print(f"  ✓ נורמלו {city_fixed} שמות ערים ו-{provider_fixed} שמות מפעילים")
 
     # --------------------------------------------------------------------------
