@@ -16,6 +16,7 @@ OUT_PATH = Path(__file__).resolve().parent / "stations.json"
 
 sys.path.insert(0, str(REPO_ROOT / "data"))
 import coordinate_guards  # noqa: E402
+import junk_rows  # noqa: E402
 
 CONNECTOR_SHORT = {
     "CCS2_COMBO": "CCS2",
@@ -64,6 +65,14 @@ def export(db_path=DB_PATH, out_path=OUT_PATH) -> None:
     ).fetchall()
     mates = coordinate_guards.read_mates(conn)
     conn.close()
+
+    # Test records, private installations, placeholder and name-contradicted rows are
+    # reported and left out; nothing is moved to a guessed coordinate.
+    dropped = junk_rows.check_rows([dict(r) for r in rows])
+    if dropped:
+        print(junk_rows.format_findings(dropped))
+    skip = {f["id"] for f in dropped}
+    rows = [r for r in rows if r["id"] not in skip]
 
     # Blocking: a row in water, or contradicted by another feed, must not ship silently.
     coordinate_guards.assert_clean([dict(r) for r in rows], mates)
