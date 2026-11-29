@@ -35,6 +35,10 @@ import urllib.request
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+from source_health import (
+    SourceFailure, check_response_body, evaluate, load_counts, run_source, save_counts,
+)
+
 try:
     from dotenv import load_dotenv
     load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env"))
@@ -1068,9 +1072,9 @@ def fetch_afcon() -> List[Dict[str, Any]]:
         with urllib.request.urlopen(req, timeout=25) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except Exception as e:
-        print(f"  שגיאה בקריאת Afcon ON Portal: {e}")
-        return []
+        raise SourceFailure("afcon", f"request failed: {e}") from e
 
+    check_response_body("afcon", data)
     sites = data.get("data") or []
     print(f"  התקבלו {len(sites)} אתרים מ-Afcon ON Portal")
 
@@ -1261,7 +1265,8 @@ def build_database(db_path: str = DB_PATH) -> None:
     paz_stations = fetch_paz_data()
     interev_stations = fetch_interev()
     tesla_stations = fetch_tesla()
-    afcon_stations = fetch_afcon()
+    source_failures: Dict[str, str] = {}
+    afcon_stations = run_source("afcon", fetch_afcon, source_failures) or []
     zen_stations = fetch_zen()
 
     # 2. Connect to database and clear/create tables
@@ -1712,6 +1717,22 @@ def build_database(db_path: str = DB_PATH) -> None:
     # --------------------------------------------------------------------------
     stats = print_statistics(conn)
     update_metadata(conn, stats)
+
+    # Per-source health: this run against the previous one
+    previous_counts = load_counts()
+    source_counts = {
+        "cello": len(cello_locations), "auto_coil": len(auto_stations),
+        "evm": len(evm_stations), "data_gov": len(gov_stations),
+        "paz": len(paz_stations), "interev": len(interev_stations),
+        "tesla": len(tesla_stations), "afcon": len(afcon_stations),
+        "zen": len(zen_stations),
+    }
+    report, failed_sources = evaluate(source_counts, previous_counts, source_failures)
+    print("\nSource health (this run vs previous):")
+    for line in report:
+        print(line)
+    save_counts({k: (previous_counts.get(k, 0) if k in failed_sources else v)
+                 for k, v in source_counts.items()})
     conn.close()
 
     elapsed = time.time() - start_time
