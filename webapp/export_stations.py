@@ -16,6 +16,7 @@ OUT_PATH = Path(__file__).resolve().parent / "stations.json"
 
 sys.path.insert(0, str(REPO_ROOT / "data"))
 import coordinate_guards  # noqa: E402
+import identity_flag  # noqa: E402
 import junk_rows  # noqa: E402
 import provider_names  # noqa: E402
 import unlocated_stations  # noqa: E402
@@ -57,14 +58,16 @@ def max_power(connectors_short: list[dict]) -> float:
 def export(db_path=DB_PATH, out_path=OUT_PATH) -> None:
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
-    has_pid = any(c[1] == "provider_id" for c in conn.execute("PRAGMA table_info(locations)"))
+    cols = {c[1] for c in conn.execute("PRAGMA table_info(locations)")}
+    has_pid = "provider_id" in cols
     rows = conn.execute(
         """
         SELECT id, name, address, city, lat, lng, {provider_id} AS provider_id, provider_name,
-               max_per_kwh, connectors, is_gov_official, approx, sources
+               max_per_kwh, connectors, is_gov_official, approx, sources, {marked} AS marked
         FROM locations
         WHERE lat IS NOT NULL AND lng IS NOT NULL
-        """.format(provider_id="provider_id" if has_pid else "NULL")
+        """.format(provider_id="provider_id" if has_pid else "NULL",
+               marked="identity_unconfirmed" if "identity_unconfirmed" in cols else "0")
     ).fetchall()
     mates = coordinate_guards.read_mates(conn)
     unlocated = unlocated_stations.resolve(conn)["left"]
@@ -104,13 +107,19 @@ def export(db_path=DB_PATH, out_path=OUT_PATH) -> None:
         }
         if row["approx"] == 1:
             station["approx"] = 1
+        if identity_flag.is_unconfirmed(row["name"], row["sources"], row["marked"]):
+            station["u"] = 1
         stations.append(station)
 
     Path(out_path).write_text(
         json.dumps(stations, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
     )
+    flagged = [st for st in stations if st.get("u")]
     print(f"exported {len(stations)} stations -> {out_path}")
+    print(f"{len(flagged)} rows carry the identity-unconfirmed flag u; sample:")
+    for st in flagged[:5]:
+        print(f"  {st['id']} | {st['n']} | {st['p']}")
 
 
 if __name__ == "__main__":
