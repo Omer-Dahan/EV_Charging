@@ -66,6 +66,42 @@ class UnlocatedTests(unittest.TestCase):
         rep = unlocated_stations.resolve(self.conn)
         self.assertEqual(rep["resolved"], [])
 
+    def _geo_db(self, name, address):
+        self.conn.execute("INSERT INTO locations (id,name,address,city,lat,lng,provider_name,sources,approx)"
+                          " VALUES (9,?,?,NULL,NULL,NULL,'X','data_gov',0)", (name, address))
+        self.conn.commit()
+
+    @staticmethod
+    def _hit(locality, lat, lng):
+        return [{"lat": str(lat), "lon": str(lng), "address": {"city": locality}}]
+
+    def test_geocode_with_other_locality_is_rejected(self):
+        self._geo_db("התעשייה 1 חיפה", "התעשייה 1")
+        q = unlocated_stations.queries_for({"name": "התעשייה 1 חיפה", "address": "התעשייה 1"}, "חיפה")[0]
+        centers = {"חיפה": {"lat": 32.80, "lng": 34.99}}
+        rep = unlocated_stations.resolve(self.conn, {q: self._hit("עכו", 32.92, 35.07)}, centers)
+        self.assertNotIn(9, [r["id"] for r in rep["resolved"]])
+        why = [x["why"] for x in rep["left"] if x["id"] == 9][0]
+        self.assertIn("locality mismatch", why)
+
+    def test_accepted_geocode_is_approx_and_near_settlement(self):
+        self._geo_db("התעשייה 1 חיפה", "התעשייה 1")
+        q = unlocated_stations.queries_for({"name": "התעשייה 1 חיפה", "address": "התעשייה 1"}, "חיפה")[0]
+        centers = {"חיפה": {"lat": 32.80, "lng": 34.99}}
+        rep = unlocated_stations.resolve(self.conn, {q: self._hit("חיפה", 32.81, 34.99)}, centers)
+        placed = [r for r in rep["resolved"] if r["id"] == 9][0]
+        self.assertEqual(placed["approx"], 1)
+        self.assertLessEqual(unlocated_stations._meters((placed["lat"], placed["lng"]), (32.80, 34.99)), 3000)
+        unlocated_stations.apply(self.conn, rep["resolved"])
+        self.assertEqual(self.conn.execute("SELECT approx FROM locations WHERE id=9").fetchone()[0], 1)
+
+    def test_geocode_far_from_settlement_is_rejected(self):
+        self._geo_db("התעשייה 1 חיפה", "התעשייה 1")
+        q = unlocated_stations.queries_for({"name": "התעשייה 1 חיפה", "address": "התעשייה 1"}, "חיפה")[0]
+        centers = {"חיפה": {"lat": 32.80, "lng": 34.99}}
+        rep = unlocated_stations.resolve(self.conn, {q: self._hit("חיפה", 32.95, 34.99)}, centers)
+        self.assertNotIn(9, [r["id"] for r in rep["resolved"]])
+
     def test_live_export_has_no_row_without_coordinates(self):
         stations = json.loads((ROOT / "webapp" / "stations.json").read_text(encoding="utf-8"))
         self.assertTrue(all(s["lat"] is not None and s["lng"] is not None for s in stations))
