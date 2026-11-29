@@ -6,8 +6,9 @@
   approx     1 when only one source reports the candidate (the coordinate is not corroborated)
   duplicate  skipped when a held row (or an earlier candidate) has the same operator, an equal
              normalised name and lies within DUP_KM
-  guards     candidates flagged by data/coordinate_guards.py (water, mate, name patterns) are
-             rejected, not inserted
+  guards     only a coordinate in water or contradicted by another feed (data/coordinate_guards.py
+             check_rows) rejects a candidate; the same-site, marker, not-station and settlement name
+             patterns are reported next to the insert and never block it
 
 Usage: python data/insert_candidates.py [verdict.json] [db]   (inserts, prints the counts)
 """
@@ -89,12 +90,10 @@ def plan(conn: sqlite3.Connection, candidates: List[Dict[str, Any]]) -> Dict[str
         pool.append(row)
     ids = {r["id"]: r for r in keep}
     flagged = {f["id"]: f for f in coordinate_guards.check_rows(keep, mates)}
-    for f in coordinate_guards.check_patterns(held + keep):
-        if f["id"] in ids:
-            flagged.setdefault(f["id"], f)
+    reported = [(ids[f["id"]], f) for f in coordinate_guards.check_patterns(held + keep) if f["id"] in ids]
     insert = [r for r in keep if r["id"] not in flagged]
     rejected = [(ids[i], f) for i, f in flagged.items()]
-    return {"insert": insert, "duplicates": dups, "rejected": rejected}
+    return {"insert": insert, "duplicates": dups, "rejected": rejected, "reported": reported}
 
 
 def apply(conn: sqlite3.Connection, rows: List[Dict[str, Any]]) -> None:
@@ -115,11 +114,14 @@ def main(verdicts: Path = VERDICTS, db: Path = LIVE_DB) -> Dict[str, list]:
     apply(conn, result["insert"])
     conn.close()
     print(f"inserted {len(result['insert'])}, skipped as duplicates {len(result['duplicates'])}, "
-          f"rejected by coordinate guards {len(result['rejected'])}")
+          f"rejected by coordinate guards {len(result['rejected'])}, "
+          f"reported by name patterns {len(result['reported'])}")
     for r in result["duplicates"]:
         print(f"  duplicate: {r['name']!r} [{r['provider_name']}]")
     for r, f in result["rejected"]:
         print(f"  rejected: {r['name']!r} [{f['signal']}] {f['reason']}")
+    for r, f in result["reported"]:
+        print(f"  reported: {r['name']!r} [{f['signal']}] {f['reason']}")
     return result
 
 

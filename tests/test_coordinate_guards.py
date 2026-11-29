@@ -162,6 +162,58 @@ class NamePatternTests(unittest.TestCase):
         self.assertIn("pattern marker: 1 of 1 rows", buf.getvalue())
 
 
+class ReportOnlyPatternTests(unittest.TestCase):
+    """The name patterns report; they never block an insert or the export."""
+
+    def test_same_site_and_settlement_return_findings_without_blocking(self):
+        rows = [prow(1, "פז הרכבת 2"), prow(2, "פז הרכבת 2", lat=32.02),
+                prow(3, "פז - הרכבת 2, אשקלון", lat=32.0853, lng=34.7818, op="Other")]
+        found = cg.check_patterns(rows, CENTERS)
+        self.assertEqual({(f["id"], f["signal"]) for f in found}, {(2, "same_site"), (3, "settlement")})
+        cg.assert_clean(rows, waivers=[])  # no raise: patterns are not blocking
+        self.assertEqual(cg.check_rows(rows), [])
+
+    def test_insert_plan_inserts_a_pattern_flagged_candidate_and_reports_it(self):
+        import insert_candidates
+        conn = sqlite3.connect(":memory:")
+        conn.execute("""CREATE TABLE locations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, address TEXT,
+            city TEXT, lat REAL, lng REAL, provider_id TEXT, provider_name TEXT, sources TEXT)""")
+        conn.execute("INSERT INTO locations (name, address, city, lat, lng, provider_name, sources) VALUES "
+                     "('Kibbutz Ein Dor','x','',32.6556,35.4181,'SonolEvi','cello')")
+        cand = {"name": "Kibbutz Ein Dor ", "all_names": ["Kibbutz Ein Dor "], "lat": 32.6580, "lng": 35.4181,
+                "sources": ["paz"], "provider": "Sonol EVI", "verdict": "ACCEPT"}
+        res = insert_candidates.plan(conn, [dict(cand, all_names=["Kibbutz Ein Dor Lot"], name="Kibbutz Ein Dor Lot")])
+        self.assertEqual((len(res["insert"]), len(res["rejected"])), (1, 0))
+        self.assertEqual([f["signal"] for _, f in res["reported"]], ["same_site"])
+
+    def test_water_stays_a_hard_stop(self):
+        with self.assertRaises(cg.CoordinateGuardError):
+            cg.assert_clean([row(30, "at sea", "x", 32.99957, 34.9672)], waivers=[])
+
+
+ELEVEN = ["Municipality Herzliya - Alterman Street, number 7 | Herzliya", "H. Bayer Parking Lot | Rosh Haayin",
+          "Hevra Hadasha Parking  lot - Ahuzot Hahof ltd | Tel-Aviv Jaffa",
+          "Yossi Banai parking lot | Ramla Municipality", "Sderot Municipality | Pamonit Parking Lot",
+          "Sderot Municipality | Dog Park Parking Lot", "Petah Tikva Development Company | 12 Moshe Nakkash St",
+          "Kibbutz Ein Dor", "אורים", "בני יהודה", "2834 - רמות מנשה - השדות צפוני"]
+
+
+class PatternRowsHeldTests(unittest.TestCase):
+    def test_the_eleven_are_held_exported_and_waived(self):
+        import json
+        conn = sqlite3.connect(f"file:{LIVE}?mode=ro", uri=True)
+        held = {n: (i, a) for i, n, a in conn.execute(
+            "SELECT id, name, approx FROM locations WHERE name IN (%s)" % ",".join("?" * len(ELEVEN)), ELEVEN)}
+        conn.close()
+        self.assertEqual(set(held), set(ELEVEN))
+        exported = json.loads((ROOT / "webapp" / "stations.json").read_text(encoding="utf-8"))
+        text = json.dumps(exported, ensure_ascii=False)
+        waived = {w["name"] for w in cg.load_waivers() if w.get("reason")}
+        for n in ELEVEN:
+            self.assertIn(n, text)
+            self.assertIn(n, waived)
+
+
 class CurrentTableTests(unittest.TestCase):
     def test_current_table_has_no_unwaived_flagged_rows(self):
         conn = sqlite3.connect(f"file:{LIVE}?mode=ro", uri=True)

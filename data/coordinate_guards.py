@@ -8,7 +8,8 @@ mistakes on a coarse free-text address):
              data/water_mask.bin, a 1 bit/pixel raster committed once
              (see build_water_mask.py). A point must be about 130 m from land.
   patterns   four name-based checks (see check_patterns): same_site, marker,
-             not_station, settlement
+             not_station, settlement. REPORT ONLY: they are printed for review and never
+             block an insert or the export (only water and mate do)
   mate       a row that only ONE source vouches for, while another feed holds
              the same address (by address text, across Hebrew and Latin
              spelling) only at a coordinate more than MIN_KM away, and no feed
