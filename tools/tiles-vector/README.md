@@ -13,3 +13,15 @@ Geofabrik extract with planetiler. The archive is not committed.
    Do not pass `--nodemap-type=array`: it is for planet builds and thrashes on one country.
 4. Check it: `python -I tools/tiles-vector/verify.py tools/tiles-vector/israel-vector-z0-14.pmtiles`
    (needs `pmtiles` and `mapbox-vector-tile`, in a scratch venv).
+
+## Lean variant (driving map)
+
+`tools/tiles-vector/build-lean.sh <workdir> [heap]` builds `israel-vector-lean-z0-14.pmtiles`
+with the same bounds, zoom and storage settings, using planetiler's `--exclude-layers` flag to
+drop `building`, `housenumber`, `poi`, `aerodrome_label` and `aeroway`. Kept: water, waterway,
+water_name, landcover, landuse, park, boundary, transportation, transportation_name, place,
+mountain_peak.
+
+Measured (planetiler 0.10.2): lean 69,115,458 bytes vs full 100,322,424 bytes, 31.1% smaller;
+15,497 addressed tiles (full: 15,498). `verify.py` on a z14 Tel Aviv tile shows roads, Hebrew
+place names and no building layer.
