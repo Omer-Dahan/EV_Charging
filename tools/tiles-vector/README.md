@@ -37,3 +37,21 @@ the identical country-wide archive), so the full z15 is built once into the work
 Measured: 2 km buffer, union 7,568 km2, 9,480 tiles, 57,554,742 bytes (6.07 KB/tile, base archive
 6.6 KB). 1.5 km would be 5,436 km2, 7,615 tiles, 53,023,454 bytes. Country-wide z15 is 43,517 tiles,
 85,344,089 bytes, so the clip saves 27.8 MB (32.6%). Published as release `tiles-station-z15-v1`.
+
+## Zoom-band archives
+
+`build-bands.sh <workdir> [heap]` builds three archives with the same planetiler flags, bounds and
+schema (Hebrew `name:he` kept) as `build.sh`: `israel-vector-z0-11.pmtiles` (whole country),
+`israel-vector-z12-13.pmtiles` (10 km station buffer union) and `israel-vector-z14.pmtiles`
+(`--minzoom=14 --maxzoom=14`, 6 km buffer union). Station bands are clipped with `station_clip.py`.
+Releases: `tiles-z0-11-v1`, `tiles-z12-13-v1`, `tiles-z14-v1`.
+
+| archive | bytes | tiles | bytes/tile |
+|---|---|---|---|
+| z0-11 | 7,534,681 | 368 | 20,475 |
+| z12-13 | 27,463,437 | 2,338 | 11,747 |
+| z14 | 58,599,765 | 5,171 | 11,332 |
+| station z15 (2 km) | 57,554,742 | 9,480 | 6,071 |
+
+Sum of the four: 151,152,625 bytes (about 151 MB; 144.1 MiB), versus 100,322,424 bytes for the single
+z0-14 archive. A Negev point (30.6N, 34.9E) has z11 in the z0-11 archive and no z12-14 tile.
