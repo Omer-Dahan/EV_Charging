@@ -55,3 +55,18 @@ Releases: `tiles-z0-11-v1`, `tiles-z12-13-v1`, `tiles-z14-v1`.
 
 Sum of the four: 151,152,625 bytes (about 151 MB; 144.1 MiB), versus 100,322,424 bytes for the single
 z0-14 archive. A Negev point (30.6N, 34.9E) has z11 in the z0-11 archive and no z12-14 tile.
+
+## Roads-only country-wide band
+
+`build-roads.sh <workdir> [min=12] [max=13] [heap]` builds `israel-vector-roads-z12-13.pmtiles` with
+`--only-layers=transportation,transportation_name,water,waterway,water_name,boundary,place` and no
+station clip, so streets exist everywhere (a Negev z13 tile near Kseifa carries road lines, ref 80 and
+Hebrew street names). Release `tiles-roads-z12-13-v1`.
+
+| archive | bytes | tiles | bytes/tile |
+|---|---|---|---|
+| roads-only z12-13, whole country | 18,133,923 | 3,681 | 4,926 |
+| all layers z12-13, 10 km station buffer | 27,463,437 | 2,338 | 11,747 |
+
+The roads-only country-wide band costs less: 9.3 MB (34%) smaller than the clipped all-layers band while
+covering 1,343 more tiles. It is under 30 MB, so no z12-only fallback was built.
