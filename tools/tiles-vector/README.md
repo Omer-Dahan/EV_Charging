@@ -25,3 +25,15 @@ mountain_peak.
 Measured (planetiler 0.10.2): lean 69,115,458 bytes vs full 100,322,424 bytes, 31.1% smaller;
 15,497 addressed tiles (full: 15,498). `verify.py` on a z14 Tel Aviv tile shows roads, Hebrew
 place names and no building layer.
+
+## Station z15 overlay
+
+`build-station-z15.sh <workdir> [buffer_km, default 2]` builds `israel-vector-station-z15.pmtiles`:
+zoom 15 only (`--minzoom=15 --maxzoom=15`), tiles within the buffer of any station in
+`webapp/stations.json`. planetiler 0.10.2 ignores `--polygon` (a 0.5 km single-station polygon gave
+the identical country-wide archive), so the full z15 is built once into the workdir and
+`station_clip.py clip` drops tiles outside the buffer union. Needs shapely and pmtiles.
+
+Measured: 2 km buffer, union 7,568 km2, 9,480 tiles, 57,554,742 bytes (6.07 KB/tile, base archive
+6.6 KB). 1.5 km would be 5,436 km2, 7,615 tiles, 53,023,454 bytes. Country-wide z15 is 43,517 tiles,
+85,344,089 bytes, so the clip saves 27.8 MB (32.6%). Published as release `tiles-station-z15-v1`.
