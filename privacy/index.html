@@ -29,7 +29,7 @@
 
 <section class="lang" id="he" dir="rtl" lang="he">
   <h1>מדיניות פרטיות</h1>
-  <p class="dim">אפליקציית עמדות הטעינה (<code>com.omerdahan.evcharging</code>) · עודכן לאחרונה: 20.11.2026</p>
+  <p class="dim">אפליקציית עמדות הטעינה (<code>com.omerdahan.evcharging</code>) · עודכן לאחרונה: 14.12.2026</p>
 
   <h2>בקצרה</h2>
   <p>האפליקציה אינה דורשת חשבון, הרשמה, התחברות או פרופיל. המפתח אינו שומר בשרת כלשהו מידע על המשתמש. אין אנליטיקה, אין דיווח קריסות, אין פרסומות ואין מזהה פרסום.</p>
@@ -41,9 +41,9 @@
   <ul>
     <li><strong>תכנון מסלול:</strong> בעת חישוב מסלול נשלחות קואורדינטות מדויקות אל <code>router.project-osrm.org</code>. הן משמשות רק לחישוב המסלול באותה בקשה, והמפתח אינו שומר אותן.</li>
     <li><strong>חיפוש כתובת:</strong> הטקסט שמוקלד בחיפוש הכתובת נשלח אל <code>nominatim.openstreetmap.org</code>.</li>
-    <li><strong>אריחי מפה:</strong> כאשר אריחי המפה הלא מקוונים המצורפים אינם זמינים, נשלחות בקשות אל <code>tile.openstreetmap.org</code>. בקשות אלו חושפות את אזור המפה שבו צופים.</li>
+    <li><strong>אריחי מפה וגליפים:</strong> בקשות לאריחי המפה ולגליפים נשלחות אל <code>maps.bubbleindex.us.kg</code>, שפועל על Cloudflare. כאשר השרת אינו מגיב, הבקשות עוברות ל-GitHub Releases של הפרויקט. השרתים מקבלים את אזור המפה שהמסך מבקש ואת כתובת ה-IP של המשתמש, משתמשים בהם רק כדי להעביר את הקבצים, ואינם שומרים רשומה על המשתמש.</li>
     <li><strong>ניווט:</strong> בלחיצה על ניווט מועברות קואורדינטות ל-Waze, Google Maps או Apple Maps במכשיר. מנקודה זו חלה מדיניות הפרטיות של אותה אפליקציה.</li>
-    <li><strong>הורדת נתונים:</strong> נתוני העמדות ואריחי המפה הלא מקוונים מורדים מ-GitHub Pages ומ-GitHub Releases של הפרויקט. שום נתוני משתמש אינם נשלחים לשם.</li>
+    <li><strong>הורדת נתונים:</strong> נתוני העמדות מורדים מ-GitHub Pages של הפרויקט, ומשרת הגיבוי שלהם הוא <code>maps.bubbleindex.us.kg</code>. שום נתוני משתמש אינם נשלחים לשם.</li>
   </ul>
   <p>לשירותים החיצוניים הללו מדיניות פרטיות משלהם, וההתקשרות אליהם כפופה להם.</p>
 
@@ -66,7 +66,7 @@
 
 <section class="lang" id="en" dir="ltr" lang="en">
   <h1>Privacy Policy</h1>
-  <p class="dim">The EV charging stations app (<code>com.omerdahan.evcharging</code>) · Last updated: 20.11.2026</p>
+  <p class="dim">The EV charging stations app (<code>com.omerdahan.evcharging</code>) · Last updated: 14.12.2026</p>
 
   <h2>In short</h2>
   <p>The app has no account, sign up, login or profile. Nothing about the user is stored on a server by the developer. There is no analytics, no crash reporting, no advertising and no advertising identifier.</p>
@@ -78,9 +78,9 @@
   <ul>
     <li><strong>Route planning:</strong> when a route is calculated, precise coordinates are sent to <code>router.project-osrm.org</code>. They are used only to compute that route in that request and are not stored by the developer.</li>
     <li><strong>Address search:</strong> the text you type in the address search is sent to <code>nominatim.openstreetmap.org</code>.</li>
-    <li><strong>Map tiles:</strong> when the bundled offline tiles are unavailable, requests go to <code>tile.openstreetmap.org</code>. These requests reveal the map area being viewed.</li>
+    <li><strong>Map tiles and glyphs:</strong> requests for map tiles and map glyphs go to <code>maps.bubbleindex.us.kg</code>, which runs on Cloudflare. When it cannot answer, requests go to the project's GitHub Releases. The servers receive the map area the screen requests and your IP address, use them only to deliver the files, and keep no record of you.</li>
     <li><strong>Navigation:</strong> when you tap navigate, coordinates are handed to Waze, Google Maps or Apple Maps on your device. From that point the other app's own privacy policy applies.</li>
-    <li><strong>Data downloads:</strong> station data and offline map tiles are downloaded from the project's GitHub Pages and GitHub releases. No user data is sent there.</li>
+    <li><strong>Data downloads:</strong> station data is downloaded from the project's GitHub Pages, with <code>maps.bubbleindex.us.kg</code> as the mirror. No user data is sent there.</li>
   </ul>
   <p>These external services have their own privacy policies, which govern your use of them.</p>
 
