@@ -1309,5 +1309,29 @@
     "is_gov_official": 0,
     "_removal_reason": "bad_duplicate",
     "_kept_id": 3177
+  },
+  {
+    "id": 3237,
+    "cello_id": null,
+    "name": "נווה אטיב- חניה מרכזית",
+    "address": "נווה אטי\"ב",
+    "city": null,
+    "lat": 33.31034648378492,
+    "lng": 35.744274208888015,
+    "provider_id": null,
+    "provider_name": "Nofar",
+    "max_per_kwh": null,
+    "has_tariffs": 0,
+    "payment_options": "[]",
+    "facilities": "[]",
+    "status_summary": "{}",
+    "connectors": "[{\"standard\": \"CCS2_COMBO\", \"powerType\": \"DC\", \"maxPower\": 50}, {\"standard\": \"TYPE2\", \"powerType\": \"AC\", \"maxPower\": 22}]",
+    "stations_count": 1,
+    "updated_at": "2026-08-28T21:27:16.676289",
+    "sources": "evm,data_gov",
+    "is_gov_official": 1,
+    "approx": 0,
+    "identity_unconfirmed": 0,
+    "_removal_reason": "duplicate of 2196 (Neve Ativ central parking), parked 5.3 km north of it"
   }
 ]
