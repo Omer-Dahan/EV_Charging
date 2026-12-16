@@ -272,7 +272,6 @@ def _insert_manual_station_sync(db_path: str, data: dict) -> int:
         "has_tariffs": has_tariffs,
         "payment_options": '["CREDIT_CARD", "APP"]',
         "facilities": '[]',
-        "status_summary": f'{{"AVAILABLE": {stations_count}}}',
         "connectors": connectors_json,
         "stations_count": stations_count,
         "updated_at": updated_at,
