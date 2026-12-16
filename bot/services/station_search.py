@@ -232,7 +232,7 @@ def _find_nearby_sync(
         SELECT
             id, cello_id, name, address, city,
             lat, lng, provider_name, max_per_kwh,
-            has_tariffs, status_summary, connectors,
+            has_tariffs, connectors,
             stations_count, is_gov_official, sources
         FROM locations
         WHERE

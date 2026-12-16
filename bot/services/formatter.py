@@ -42,19 +42,6 @@ def _price_block(max_per_kwh) -> str:
     return "לא צוין"
 
 
-def _status_block(status_summary_json: str) -> str:
-    try:
-        status_summary = json.loads(status_summary_json or "{}")
-    except (json.JSONDecodeError, TypeError):
-        status_summary = {}
-    if not status_summary:
-        return ""
-    total = sum(status_summary.values())
-    available = status_summary.get("AVAILABLE", 0)
-    busy = status_summary.get("BUSY", 0)
-    return f'🟢 פנויות: {available} | 🔴 תפוסות: {busy} | סה"כ: {total}'
-
-
 def _gov_badge(is_gov_official) -> str:
     if is_gov_official == 1:
         return "🏛️ מאומתת במאגר משרד האנרגיה"
@@ -77,7 +64,6 @@ def format_station_card(
 
     connectors_block = _connectors_block(station.get("connectors"))
     price_block = _price_block(station.get("max_per_kwh"))
-    status_block = _status_block(station.get("status_summary"))
     gov_badge = _gov_badge(station.get("is_gov_official"))
 
     header = f'⚡ עמדה {idx}/{total} | רדיוס {radius_km} ק"מ'
@@ -99,9 +85,6 @@ def format_station_card(
         "",
         f"💰 מחיר: {price_block}",
     ])
-    if status_block:
-        lines.append("")
-        lines.append(status_block)
     if gov_badge:
         lines.append("")
         lines.append(gov_badge)

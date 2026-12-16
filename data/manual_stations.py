@@ -16,7 +16,7 @@ LEDGER_NAME = "manual_stations.json"
 COLUMNS = (
     "cello_id", "name", "address", "city", "lat", "lng",
     "provider_id", "provider_name", "max_per_kwh", "has_tariffs",
-    "payment_options", "facilities", "status_summary", "connectors",
+    "payment_options", "facilities", "connectors",
     "stations_count", "updated_at", "sources", "is_gov_official",
 )
 
