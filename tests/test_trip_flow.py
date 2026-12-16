@@ -215,6 +215,42 @@ class TestSingleHandlerPerMessage(TripFlowTestCase):
         self.assertEqual(self.session.trip_state, "awaiting_battery")
 
 
+class TestSearchRecordsTheUser(TripFlowTestCase):
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        from bot.storage import users_db
+        self._dir = tempfile.TemporaryDirectory()
+        self.db_path = os.path.join(self._dir.name, "users.db")
+        await users_db.init_users_db(self.db_path)
+        patcher = patch.object(location.settings, "users_db_path", self.db_path, create=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(self._dir.cleanup)
+        location.register_handlers(self.client)
+
+    async def _user_rows(self):
+        import aiosqlite
+        await asyncio.gather(*list(location._background_tasks))
+        async with aiosqlite.connect(self.db_path) as db:
+            cur = await db.execute("SELECT chat_id, first_name FROM users")
+            return await cur.fetchall()
+
+    def test_module_imports_asyncio(self):
+        self.assertIs(location.asyncio, asyncio)
+
+    async def test_location_search_creates_the_user_row(self):
+        event = FakeMessageEvent(self.chat_id, geo=MagicMock(lat=32.0, long=34.8))
+        with patch.object(location, "execute_search", AsyncMock()):
+            await self.client.dispatch(event)
+        self.assertEqual(await self._user_rows(), [(self.chat_id, "דני")])
+
+    async def test_text_search_creates_the_user_row(self):
+        event = FakeMessageEvent(self.chat_id, "32.0853, 34.7818")
+        with patch.object(location, "execute_search", AsyncMock()):
+            await self.client.dispatch(event)
+        self.assertEqual(await self._user_rows(), [(self.chat_id, "דני")])
+
+
 class TestAbandonedFlowReleasesTheBot(TripFlowTestCase):
     async def test_expired_flow_falls_back_to_regular_search(self):
         """זרימה נטושה משתחררת, וההודעה הבאה נתפסת ע"י חיפוש העמדות הרגיל."""
