@@ -13,6 +13,7 @@ import requests
 from PIL import Image, ImageDraw, ImageFont
 
 from bot.config import settings
+from bot.services.log_safety import describe_request_error
 from bot.services.station_search import apply_smart_mix, get_station_max_power, haversine_km
 from bot.storage.users_db import record_map_event
 
@@ -547,7 +548,7 @@ def _fetch_geoapify_png(url: str) -> Optional[str]:
                     attempt,
                     GEOAPIFY_MAX_RETRIES,
                     req_elapsed,
-                    exc,
+                    describe_request_error(exc),
                     GEOAPIFY_RETRY_DELAY_SEC,
                 )
                 time.sleep(GEOAPIFY_RETRY_DELAY_SEC)
@@ -557,8 +558,7 @@ def _fetch_geoapify_png(url: str) -> Optional[str]:
                     GEOAPIFY_MAX_RETRIES,
                     req_elapsed,
                     time.time() - t_start,
-                    exc,
-                    exc_info=True,
+                    describe_request_error(exc),
                 )
                 return None
 
