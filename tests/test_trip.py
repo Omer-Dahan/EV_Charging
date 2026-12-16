@@ -13,13 +13,14 @@ from bot.services.station_search import haversine_km
 from bot.services.trip_planner import (
     TRIP_ROAD_DISTANCE_FACTOR,
     TripRangeError,
+    _best_candidate,
+    _collect_leg_candidates,
     battery_percent_after_km,
     build_route,
     build_straight_line_route,
     calculate_available_range_km,
     calculate_recharged_range_km,
     calculate_stops_needed,
-    find_station_near_point,
     interpolate_point,
     plan_trip,
     point_at_km,
@@ -176,20 +177,36 @@ class TestInterpolatePoint(unittest.TestCase):
         self.assertEqual(interpolate_point(30.0, 34.0, 32.0, 36.0, 2.0), (32.0, 36.0))
 
 
-class TestFindStationNearPoint(unittest.IsolatedAsyncioTestCase):
+class TestStopPicking(unittest.IsolatedAsyncioTestCase):
+    """העדפות המשתמש וסולם ההקלות, דרך המסלול החי: _collect_leg_candidates + _best_candidate."""
+
     async def asyncSetUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self.temp_dir.name, "test_stations.db")
         _make_locations_db(self.db_path)
+        # קו צפון-דרום על lng=35, מ-29 עד 35 מעלות רוחב
+        self.route = build_straight_line_route(29.0, 35.0, 35.0, 35.0)
 
     async def asyncTearDown(self):
         self.temp_dir.cleanup()
 
-    async def test_prefers_ultra_fast_station_within_10km(self):
-        _insert_station(self.db_path, "1", "Fast Station", 31.0, 35.0, max_power_kw=150.0)
-        _insert_station(self.db_path, "2", "Slow Station", 31.0, 35.01, max_power_kw=50.0)
+    async def _pick(self, exclude_ids=None, from_km=0.0, min_progress_km=0.0, **prefs):
+        total = self.route["total_km"]
+        candidates = await _collect_leg_candidates(
+            self.db_path, self.route, from_km, total, total, min_progress_km, set(exclude_ids or ()),
+        )
+        best = _best_candidate(
+            candidates, prefs.get("min_power_kw"), prefs.get("max_price"), prefs.get("allowed_providers"),
+        )
+        if best is None:
+            return None, None
+        return best["station"], best["relaxation"]
 
-        station, relaxed = await find_station_near_point(self.db_path, 31.0, 35.0)
+    async def test_prefers_ultra_fast_station_over_a_slower_one_further_along(self):
+        _insert_station(self.db_path, "1", "Fast Station", 31.0, 35.0, max_power_kw=150.0)
+        _insert_station(self.db_path, "2", "Slow Station", 31.1, 35.0, max_power_kw=50.0)
+
+        station, relaxed = await self._pick()
         self.assertIsNotNone(station)
         self.assertEqual(station["name"], "Fast Station")
         self.assertFalse(relaxed["providers"])
@@ -199,77 +216,75 @@ class TestFindStationNearPoint(unittest.IsolatedAsyncioTestCase):
     async def test_falls_back_to_lower_power_when_no_preferred(self):
         _insert_station(self.db_path, "1", "Medium Station", 32.0, 35.0, max_power_kw=120.0)
 
-        station, relaxed = await find_station_near_point(self.db_path, 32.0, 35.0)
-        self.assertIsNotNone(station)
+        station, relaxed = await self._pick()
         self.assertEqual(station["name"], "Medium Station")
         self.assertEqual(relaxed["power_kw"], 100.0)
 
     async def test_relaxes_all_the_way_to_very_slow_station_as_last_resort(self):
-        _insert_station(self.db_path, "1", "Slow AC Station", 31.78, 35.2, max_power_kw=7.0)
+        _insert_station(self.db_path, "1", "Slow AC Station", 31.78, 35.0, max_power_kw=7.0)
 
-        station, relaxed = await find_station_near_point(self.db_path, 31.78, 35.2)
-        self.assertIsNotNone(station)
+        station, relaxed = await self._pick()
         self.assertEqual(station["name"], "Slow AC Station")
         self.assertEqual(relaxed["power_kw"], 1.0)
 
-    async def test_expands_radius_to_20km_when_needed(self):
-        _insert_station(self.db_path, "1", "Far Fast Station", 34.15, 35.0, max_power_kw=180.0)
+    async def test_station_far_off_the_route_is_not_a_candidate(self):
+        # ~0.4 מעלות אורך = כ-38 ק"מ מהציר, מעבר ל-TRIP_MAX_OFF_ROUTE_KM
+        _insert_station(self.db_path, "1", "Off Route Station", 32.0, 35.4, max_power_kw=180.0)
 
-        station, relaxed = await find_station_near_point(self.db_path, 34.0, 35.0)
-        self.assertIsNotNone(station)
-        self.assertEqual(station["name"], "Far Fast Station")
+        station, _ = await self._pick()
+        self.assertIsNone(station)
+
+    async def test_station_behind_the_leg_start_is_not_a_candidate(self):
+        _insert_station(self.db_path, "1", "Behind Station", 30.0, 35.0, max_power_kw=180.0)
+        _insert_station(self.db_path, "2", "Ahead Station", 32.0, 35.0, max_power_kw=180.0)
+
+        station, _ = await self._pick(min_progress_km=150.0)
+        self.assertEqual(station["name"], "Ahead Station")
 
     async def test_returns_none_when_no_stations_at_all(self):
-        station, relaxed = await find_station_near_point(self.db_path, 29.0, 35.0)
+        station, _ = await self._pick()
         self.assertIsNone(station)
 
     async def test_respects_user_min_power_preference(self):
-        _insert_station(self.db_path, "1", "200kW Station", 31.78, 35.2, max_power_kw=200.0)
-        station, relaxed = await find_station_near_point(self.db_path, 31.78, 35.2, min_power_kw=200.0)
+        _insert_station(self.db_path, "1", "200kW Station", 31.78, 35.0, max_power_kw=200.0)
+        station, relaxed = await self._pick(min_power_kw=200.0)
         self.assertIsNotNone(station)
         self.assertEqual(relaxed["power_kw"], 200.0)
 
     async def test_relaxes_power_when_user_preference_not_met(self):
-        _insert_station(self.db_path, "1", "100kW Station", 31.6, 35.6, max_power_kw=100.0)
-        station, relaxed = await find_station_near_point(self.db_path, 31.6, 35.6, min_power_kw=200.0)
-        self.assertIsNotNone(station)
+        _insert_station(self.db_path, "1", "100kW Station", 31.6, 35.0, max_power_kw=100.0)
+        station, relaxed = await self._pick(min_power_kw=200.0)
         self.assertEqual(station["name"], "100kW Station")
         self.assertEqual(relaxed["power_kw"], 100.0)
 
     async def test_filters_by_allowed_providers(self):
-        _insert_station(self.db_path, "1", "Other Provider Station", 31.7, 35.7, max_power_kw=150.0, provider_name="OtherCo")
-        station, relaxed = await find_station_near_point(
-            self.db_path, 31.7, 35.7, allowed_providers=["OnlyThisCo"]
-        )
+        _insert_station(self.db_path, "1", "Other Provider Station", 31.7, 35.0, max_power_kw=150.0, provider_name="OtherCo")
+        station, relaxed = await self._pick(allowed_providers=["OnlyThisCo"])
         # אין עמדה של OnlyThisCo, אבל יש הקלה שמסירה את הגבלת המפעיל -> נמצאת עמדה
-        self.assertIsNotNone(station)
         self.assertEqual(station["name"], "Other Provider Station")
         self.assertTrue(relaxed["providers"])
 
     async def test_prefers_allowed_provider_when_available(self):
-        _insert_station(self.db_path, "1", "Preferred Station", 31.8, 35.8, max_power_kw=150.0, provider_name="PreferredCo")
-        _insert_station(self.db_path, "2", "Other Station", 31.8, 35.8, max_power_kw=150.0, provider_name="OtherCo")
-        station, relaxed = await find_station_near_point(
-            self.db_path, 31.8, 35.8, allowed_providers=["PreferredCo"]
-        )
-        self.assertIsNotNone(station)
+        _insert_station(self.db_path, "1", "Preferred Station", 31.8, 35.0, max_power_kw=150.0, provider_name="PreferredCo")
+        _insert_station(self.db_path, "2", "Other Station", 31.8, 35.0, max_power_kw=150.0, provider_name="OtherCo")
+        station, relaxed = await self._pick(allowed_providers=["PreferredCo"])
         self.assertEqual(station["name"], "Preferred Station")
         self.assertFalse(relaxed["providers"])
 
     async def test_excluded_station_is_skipped(self):
-        _insert_station(self.db_path, "1", "עמדה שכבר בשימוש", 31.78, 35.2, max_power_kw=200.0)
-        _insert_station(self.db_path, "2", "עמדה חלופית", 31.78, 35.21, max_power_kw=150.0)
+        _insert_station(self.db_path, "1", "עמדה שכבר בשימוש", 31.78, 35.0, max_power_kw=200.0)
+        _insert_station(self.db_path, "2", "עמדה חלופית", 31.7, 35.0, max_power_kw=150.0)
 
-        used, _ = await find_station_near_point(self.db_path, 31.78, 35.2)
+        used, _ = await self._pick()
         self.assertEqual(used["name"], "עמדה שכבר בשימוש")
 
-        other, _ = await find_station_near_point(self.db_path, 31.78, 35.2, exclude_ids={used["id"]})
+        other, _ = await self._pick(exclude_ids={used["id"]})
         self.assertIsNotNone(other)
         self.assertEqual(other["name"], "עמדה חלופית")
 
     async def test_relaxes_price_cap_when_no_cheap_station(self):
-        _insert_station(self.db_path, "1", "Expensive Station", 31.9, 35.9, max_power_kw=150.0, max_per_kwh=3.0)
-        station, relaxed = await find_station_near_point(self.db_path, 31.9, 35.9, max_price=1.0)
+        _insert_station(self.db_path, "1", "Expensive Station", 31.9, 35.0, max_power_kw=150.0, max_per_kwh=3.0)
+        station, relaxed = await self._pick(max_price=1.0)
         self.assertIsNotNone(station)
         self.assertTrue(relaxed["price"])
 
