@@ -144,7 +144,6 @@ def make_plan(stops: int = 1) -> dict:
 def fake_user_settings(**overrides):
     defaults = {
         "trip_real_range_km": None,
-        "trip_battery_percent": None,
         "trip_safety_margin_percent": None,
         "trip_consumption_kwh_100km": None,
         "trip_min_power_kw": None,

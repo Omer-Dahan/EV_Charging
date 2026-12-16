@@ -16,7 +16,6 @@ class UserSession:
     user_lat: Optional[float] = None
     user_lng: Optional[float] = None
     current_radius: int = 10
-    result_msg_id: Optional[int] = None
     location_name: Optional[str] = None
     geocode_candidates: list = field(default_factory=list)
     sort_by: str = "distance"

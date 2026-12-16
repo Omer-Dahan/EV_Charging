@@ -14,7 +14,6 @@ DEFAULT_MAP_FORMAT = "interactive"
 # ב-init_users_db כדי לתמוך במיגרציה של DB קיים בלי לאבד נתונים.
 _TRIP_MIGRATION_COLUMNS = (
     ("trip_real_range_km", "REAL DEFAULT NULL"),
-    ("trip_battery_percent", "REAL DEFAULT NULL"),
     ("trip_safety_margin_percent", "REAL DEFAULT NULL"),
     ("trip_consumption_kwh_100km", "REAL DEFAULT NULL"),
     ("trip_min_power_kw", "REAL DEFAULT NULL"),
@@ -35,7 +34,6 @@ class UserSettings:
     map_format: str = DEFAULT_MAP_FORMAT
     # הגדרות מצב נסיעה (Trip Mode) - None = השתמש בברירת המחדל שמוגדרת ב-trip_planner.
     trip_real_range_km: Optional[float] = None
-    trip_battery_percent: Optional[float] = None
     trip_safety_margin_percent: Optional[float] = None
     trip_consumption_kwh_100km: Optional[float] = None
     trip_min_power_kw: Optional[float] = None
@@ -56,7 +54,6 @@ async def init_users_db(db_path: str) -> None:
                 max_price REAL DEFAULT NULL,
                 map_format TEXT DEFAULT 'interactive',
                 trip_real_range_km REAL DEFAULT NULL,
-                trip_battery_percent REAL DEFAULT NULL,
                 trip_safety_margin_percent REAL DEFAULT NULL,
                 trip_consumption_kwh_100km REAL DEFAULT NULL,
                 trip_min_power_kw REAL DEFAULT NULL,
@@ -285,7 +282,6 @@ async def get_user_settings(chat_id: int, db_path: str) -> UserSettings:
                     max_price=row["max_price"],
                     map_format=map_format,
                     trip_real_range_km=row["trip_real_range_km"] if "trip_real_range_km" in row_keys else None,
-                    trip_battery_percent=row["trip_battery_percent"] if "trip_battery_percent" in row_keys else None,
                     trip_safety_margin_percent=(
                         row["trip_safety_margin_percent"] if "trip_safety_margin_percent" in row_keys else None
                     ),
@@ -305,10 +301,10 @@ async def upsert_user(settings: UserSettings, db_path: str) -> None:
         await db.execute("""
             INSERT INTO users (chat_id, first_name, username,
                 connector_filter, speed_filter, default_radius, max_price, map_format,
-                trip_real_range_km, trip_battery_percent, trip_safety_margin_percent,
+                trip_real_range_km, trip_safety_margin_percent,
                 trip_consumption_kwh_100km, trip_min_power_kw, trip_max_price, trip_allowed_providers,
                 updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
             ON CONFLICT(chat_id) DO UPDATE SET
                 first_name = excluded.first_name,
                 username = excluded.username,
@@ -318,7 +314,6 @@ async def upsert_user(settings: UserSettings, db_path: str) -> None:
                 max_price = excluded.max_price,
                 map_format = excluded.map_format,
                 trip_real_range_km = excluded.trip_real_range_km,
-                trip_battery_percent = excluded.trip_battery_percent,
                 trip_safety_margin_percent = excluded.trip_safety_margin_percent,
                 trip_consumption_kwh_100km = excluded.trip_consumption_kwh_100km,
                 trip_min_power_kw = excluded.trip_min_power_kw,
@@ -330,7 +325,7 @@ async def upsert_user(settings: UserSettings, db_path: str) -> None:
             settings.connector_filter, settings.speed_filter,
             settings.default_radius, settings.max_price,
             settings.map_format or DEFAULT_MAP_FORMAT,
-            settings.trip_real_range_km, settings.trip_battery_percent,
+            settings.trip_real_range_km,
             settings.trip_safety_margin_percent, settings.trip_consumption_kwh_100km,
             settings.trip_min_power_kw, settings.trip_max_price, allowed_providers_json,
         ))
