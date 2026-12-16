@@ -116,6 +116,7 @@ async def _send_trip_map(
     origin: tuple[float, float],
     destination: tuple[float, float],
     stops: list[tuple[float, float]],
+    plan: Optional[dict] = None,
 ) -> None:
     """שולח את מפת המסלול כהודעה נפרדת (טלגרם לא הופכת הודעת טקסט להודעת מדיה
     בעריכה), ומוחק קודם מפה קודמת של הזרימה כדי שלא יצטברו הודעות בצ'אט.
@@ -132,7 +133,7 @@ async def _send_trip_map(
         if user_settings.map_format == "interactive":
             msg = await event.respond(
                 TRIP_MAP_LINK_MESSAGE,
-                buttons=trip_map_keyboard(origin, destination, is_private=getattr(event, "is_private", True)),
+                buttons=trip_map_keyboard(origin, destination, is_private=getattr(event, "is_private", True), plan=plan),
                 parse_mode="html",
             )
             session.trip_map_msg_id = msg.id
@@ -357,7 +358,7 @@ async def _finalize_trip(
         logger.exception("failed to save trip plan for chat_id=%s", chat_id)
 
     await _show_trip_step(event, chat_id, session, *screens.render_plan(plan, origin_name, dest_name, plan_id))
-    await _send_trip_map(event, chat_id, session, *_plan_points(plan))
+    await _send_trip_map(event, chat_id, session, *_plan_points(plan), plan=plan)
 
 
 async def _show_trip_plans_list(event, chat_id: int) -> None:
@@ -388,7 +389,7 @@ async def _show_saved_trip_plan(event, chat_id: int, plan_id: int, detailed: boo
         return
 
     await _show_trip_step(event, chat_id, session, *screens.render_plan(plan, origin_name, dest_name, plan_id))
-    await _send_trip_map(event, chat_id, session, *_plan_points(plan))
+    await _send_trip_map(event, chat_id, session, *_plan_points(plan), plan=plan)
 
 
 async def _resume_current_step(event, chat_id: int, session) -> None:

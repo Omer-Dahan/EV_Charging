@@ -24,6 +24,7 @@
 
   var VEHICLE_KEY = "ev-trip-vehicle-v1";
   var TRIPS_KEY = "ev-trip-saved-v1";
+  var botPlanFromLink = null; // the plan the bot drew its message from, if the link carried one
   var DEFAULT_VEHICLE = { rangeKm: 400, consumptionKwh100km: 18, safetyMarginPercent: 10 };
   var DEFAULT_TRIP_BATTERY_PERCENT = 80; // display-only starting point; never persisted, asked on every trip
   var MAX_SAVED_TRIPS = 5;
@@ -602,6 +603,17 @@
 
   // ---------- calculate ----------
 
+  function planFromBot(botPlan, stations, route) {
+    var byId = {};
+    stations.forEach(function (st) { byId[st.id] = st; });
+    var cumulative = TripLogic.routeCumulativeDistances(route.coords);
+    var plan = { stops: [], warnings: [], totalDistanceKm: cumulative[cumulative.length - 1] };
+    botPlan.stops.forEach(function (stop) {
+      if (byId[stop.id]) plan.stops.push({ station: byId[stop.id], distanceFromStartKm: stop.km, distanceOffRouteKm: 0 });
+    });
+    return plan;
+  }
+
   calcBtn.addEventListener("click", function () {
     if (!tripState.origin || !tripState.destination) {
       setStatus("בחרו מוצא ויעד, מרשימת ההצעות או בלחיצה על המפה.", "error");
@@ -620,7 +632,10 @@
       .catch(function () { return straightLineRoute(tripState.origin, tripState.destination); })
       .then(function (route) {
         var stations = EVMap.getStations();
-        var plan = TripLogic.planTripStops(route.coords, stations, vehicle, { searchRadiiKm: [5, 10, 15], preferMinPowerKw: 50 });
+        var plan = botPlanFromLink
+          ? planFromBot(botPlanFromLink, stations, route)
+          : TripLogic.planTripStops(route.coords, stations, vehicle, { searchRadiiKm: [5, 10, 15], preferMinPowerKw: 50 });
+        botPlanFromLink = null; // later manual recalculations use the page's own planner
         renderTripOnMap(route, plan, tripState.origin, tripState.destination);
         renderSummary(route, plan, vehicle);
         renderStopsList(plan);
@@ -739,6 +754,27 @@
     return { lat: lat, lng: lng, label: lat.toFixed(4) + ", " + lng.toFixed(4) };
   }
 
+  function readBotPlan(params) {
+    if (!params.has("stops")) return null;
+    var num = function (k) { var v = parseFloat(params.get(k)); return isFinite(v) ? v : null; };
+    var stops = [];
+    params.get("stops").split(",").forEach(function (part) {
+      var bits = part.split(":");
+      var id = parseInt(bits[0], 10), km = parseFloat(bits[1]);
+      if (isFinite(id) && isFinite(km)) stops.push({ id: id, km: km });
+    });
+    var vehicle = { rangeKm: num("range"), consumptionKwh100km: num("consumption"), safetyMarginPercent: num("margin"), batteryPercent: num("battery") };
+    botPlanFromLink = { stops: stops, vehicle: vehicle };
+    return botPlanFromLink;
+  }
+
+  function applyBotVehicle(v) {
+    if (v.rangeKm !== null) rangeInput.value = v.rangeKm;
+    if (v.consumptionKwh100km !== null) consumptionInput.value = v.consumptionKwh100km;
+    if (v.safetyMarginPercent !== null) marginInput.value = v.safetyMarginPercent;
+    if (v.batteryPercent !== null) { batterySlider.value = v.batteryPercent; readBatteryPercent(); }
+  }
+
   function applyDeepLink() {
     var params = new URLSearchParams(window.location.search);
     var origin = readParamPoint(params, "from_lat", "from_lng");
@@ -768,6 +804,12 @@
 
     // Stops cannot be picked before stations.json is in memory, and the button
     // already owns the whole calculate-render-frame sequence (incl. fitTripBounds).
+    // When the bot sent its own plan (stops=id:km,... plus the vehicle it planned
+    // with), the page draws those stops instead of planning again, so the map
+    // matches the message the driver read.
+    var botPlan = readBotPlan(params);
+    if (botPlan) applyBotVehicle(botPlan.vehicle);
+
     EVMap.whenStationsReady(function () { calcBtn.click(); });
   }
 

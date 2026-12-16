@@ -14,15 +14,38 @@ def webapp_map_url(lat: float = None, lng: float = None) -> str:
     return f"{WEBAPP_URL}?{urlencode({'lat': lat, 'lng': lng})}"
 
 
-def webapp_trip_url(origin: tuple[float, float], destination: tuple[float, float]) -> str:
+def webapp_trip_url(
+    origin: tuple[float, float],
+    destination: tuple[float, float],
+    plan: Optional[dict] = None,
+) -> str:
     """כתובת המפה עם פרמטרי מסלול. ה-WebApp נפתח ישירות בטאב תכנון הנסיעה,
-    ממלא את שדות המוצא והיעד ומחשב את המסלול בעצמו."""
+    ממלא את שדות המוצא והיעד ומחשב את המסלול בעצמו.
+
+    עם plan (התוכנית שהבוט חישב) נוספים גם העצירות שלו (stops=id:km,...) ופרטי הרכב
+    (range/consumption/margin/battery), כדי שהמפה תצייר את אותן עצירות שבטקסט ולא
+    תתכנן מחדש עם ברירות המחדל שלה."""
     params = {
         "from_lat": origin[0],
         "from_lng": origin[1],
         "to_lat": destination[0],
         "to_lng": destination[1],
     }
+    if plan is not None:
+        car = plan.get("car_params") or {}
+        for key, name in (
+            ("real_range_km", "range"),
+            ("consumption_kwh_per_100km", "consumption"),
+            ("safety_margin_percent", "margin"),
+            ("battery_percent", "battery"),
+        ):
+            if car.get(key) is not None:
+                params[name] = car[key]
+        params["stops"] = ",".join(
+            f"{stop['station']['id']}:{stop['distance_from_origin_km']:.1f}"
+            for stop in plan.get("stops") or []
+            if stop["station"].get("id") is not None
+        )
     return f"{WEBAPP_URL}?{urlencode(params)}"
 
 
@@ -47,10 +70,11 @@ def trip_map_keyboard(
     origin: tuple[float, float],
     destination: tuple[float, float],
     is_private: bool = True,
+    plan: Optional[dict] = None,
 ) -> list:
     """המקלדת שמחליפה את תמונת מפת המסלול כשהמשתמש בחר בפורמט "מפה אינטראקטיבית"."""
     return [[
-        _webapp_button("🗺️ פתיחת מפת המסלול", webapp_trip_url(origin, destination), is_private=is_private)
+        _webapp_button("🗺️ פתיחת מפת המסלול", webapp_trip_url(origin, destination, plan), is_private=is_private)
     ]]
 
 
