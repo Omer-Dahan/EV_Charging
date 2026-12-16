@@ -520,6 +520,26 @@ class TestTripMapLink(unittest.TestCase):
         self.assertEqual(query["to_lat"], ["29.5577"])
         self.assertEqual(query["to_lng"], ["34.9519"])
 
+    def test_trip_url_carries_the_stops_and_vehicle_the_plan_used(self):
+        plan = {
+            "car_params": {
+                "real_range_km": 350.0, "consumption_kwh_per_100km": 18.0,
+                "safety_margin_percent": 10.0, "battery_percent": 55.0,
+            },
+            "stops": [
+                {"station": {"id": 2196}, "distance_from_origin_km": 140.04},
+                {"station": {"id": 77}, "distance_from_origin_km": 301.5},
+            ],
+        }
+        query = parse_qs(urlparse(webapp_trip_url(self.origin, self.destination, plan)).query)
+        self.assertEqual(query["stops"], ["2196:140.0,77:301.5"])
+        self.assertEqual(query["range"], ["350.0"])
+        self.assertEqual(query["battery"], ["55.0"])
+        self.assertEqual(query["margin"], ["10.0"])
+        self.assertEqual(query["consumption"], ["18.0"])
+        button = trip_map_keyboard(self.origin, self.destination, plan=plan)[0][0]
+        self.assertIn("stops=2196%3A140.0%2C77%3A301.5", button.url)
+
     def test_trip_map_keyboard_is_webview_in_private(self):
         button = trip_map_keyboard(self.origin, self.destination, is_private=True)[0][0]
         self.assertIsInstance(button, KeyboardButtonWebView)
