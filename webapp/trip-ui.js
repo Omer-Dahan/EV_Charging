@@ -153,20 +153,20 @@
 
   // ---------- geocoding (Nominatim) ----------
 
-  function debounce(fn, wait) {
-    var timer;
-    return function () {
-      var args = arguments, ctx = this;
-      clearTimeout(timer);
-      timer = setTimeout(function () { fn.apply(ctx, args); }, wait);
-    };
-  }
+  // Public Nominatim forbids client-side autocomplete, so lookups only run on an
+  // explicit Enter and are cached per normalised query.
+  var searchCache = {};
 
   function searchPlaces(query, signal) {
+    var key = query.toLowerCase();
+    if (searchCache[key]) return Promise.resolve(searchCache[key]);
     var url = "https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=il&accept-language=he&q=" + encodeURIComponent(query);
     return fetch(url, { signal: signal }).then(function (res) {
       if (!res.ok) throw new Error("geocode request failed");
       return res.json();
+    }).then(function (data) {
+      searchCache[key] = data || [];
+      return searchCache[key];
     });
   }
 
@@ -227,7 +227,7 @@
       onSelect(point);
     }
 
-    var runSearch = debounce(function (query) {
+    function runSearch(query) {
       if (controller) controller.abort();
       controller = new AbortController();
       suggestEl.innerHTML = '<div class="trip-suggest-loading">מחפש&hellip;</div>';
@@ -245,20 +245,23 @@
         if (e.name === "AbortError") return;
         suggestEl.innerHTML = '<div class="trip-suggest-empty">שגיאה בחיפוש</div>';
       });
-    }, 380);
+    }
 
     inputEl.addEventListener("input", function () {
       onSelect(null);
-      var query = inputEl.value.trim();
-      if (query.length < 2) {
-        results = [];
-        setSuggestVisible(false);
-        return;
-      }
-      runSearch(query);
+      if (controller) controller.abort();
+      results = [];
+      highlighted = -1;
+      setSuggestVisible(false);
     });
 
     inputEl.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && (suggestEl.classList.contains("hidden") || !results.length)) {
+        e.preventDefault();
+        var q = inputEl.value.trim();
+        if (q.length >= 2) runSearch(q);
+        return;
+      }
       if (suggestEl.classList.contains("hidden") || !results.length) return;
       if (e.key === "ArrowDown") {
         e.preventDefault();
