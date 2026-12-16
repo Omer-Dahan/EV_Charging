@@ -401,7 +401,6 @@
 
   // featureGroup, not layerGroup: framing the route needs getBounds().
   var tripLayer = L.featureGroup().addTo(map);
-  var lastResult = null;
 
   // The route is drawn with literal colour values pulled from the stylesheet,
   // so unlike the marker elements it does not follow a theme change on its own.
@@ -642,7 +641,6 @@
         setStatus(null);
         fitTripBounds(); // after the sheet has grown, so its height is final
         saveTripToHistory(tripState.origin, tripState.destination, vehicle, plan, route);
-        lastResult = { route: route, plan: plan };
       })
       .catch(function (e) {
         console.error(e);

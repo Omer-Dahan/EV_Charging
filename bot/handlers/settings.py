@@ -345,11 +345,6 @@ def register_handlers(client: TelegramClient) -> None:
                         await event.answer(ERROR_GENERIC, alert=True)
                         return
                 await _save_and_return(event, max_price=max_price)
-            elif filter_type == "mapfmt":
-                if value not in ("interactive", "document", "photo"):
-                    await event.answer(ERROR_GENERIC, alert=True)
-                    return
-                await _save_and_return(event, map_format=value)
             elif filter_type == "triprange":
                 try:
                     range_km = float(value)

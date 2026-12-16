@@ -148,7 +148,6 @@ class TestTripSettingsDB(unittest.IsolatedAsyncioTestCase):
     async def test_default_trip_settings_for_new_user(self):
         settings = await get_user_settings(2001, self.users_db_path)
         self.assertIsNone(settings.trip_real_range_km)
-        self.assertIsNone(settings.trip_battery_percent)
         self.assertIsNone(settings.trip_safety_margin_percent)
         self.assertIsNone(settings.trip_consumption_kwh_100km)
         self.assertIsNone(settings.trip_min_power_kw)
@@ -159,7 +158,6 @@ class TestTripSettingsDB(unittest.IsolatedAsyncioTestCase):
         user = UserSettings(
             chat_id=2002,
             trip_real_range_km=300.0,
-            trip_battery_percent=75.0,
             trip_safety_margin_percent=15.0,
             trip_consumption_kwh_100km=20.0,
             trip_min_power_kw=100.0,
@@ -170,7 +168,6 @@ class TestTripSettingsDB(unittest.IsolatedAsyncioTestCase):
 
         retrieved = await get_user_settings(2002, self.users_db_path)
         self.assertEqual(retrieved.trip_real_range_km, 300.0)
-        self.assertEqual(retrieved.trip_battery_percent, 75.0)
         self.assertEqual(retrieved.trip_safety_margin_percent, 15.0)
         self.assertEqual(retrieved.trip_consumption_kwh_100km, 20.0)
         self.assertEqual(retrieved.trip_min_power_kw, 100.0)
@@ -215,7 +212,7 @@ class TestTripSettingsDB(unittest.IsolatedAsyncioTestCase):
         cols = [r[1] for r in cursor.fetchall()]
         conn.close()
         for col in (
-            "trip_real_range_km", "trip_battery_percent", "trip_safety_margin_percent",
+            "trip_real_range_km", "trip_safety_margin_percent",
             "trip_consumption_kwh_100km", "trip_min_power_kw", "trip_max_price", "trip_allowed_providers",
         ):
             self.assertIn(col, cols)
@@ -321,16 +318,6 @@ class TestSettingsKeyboardsAndHandlers(unittest.IsolatedAsyncioTestCase):
 
             saved_doc = await get_user_settings(chat_id, self.users_db_path)
             self.assertEqual(saved_doc.map_format, "document")
-
-            # 4. Select photo via filter:mapfmt:photo
-            event_filter = AsyncMock()
-            event_filter.chat_id = chat_id
-            event_filter.data = b"filter:mapfmt:photo"
-            event_filter.get_sender = AsyncMock(return_value=sender)
-            await cb_filter_handler(event_filter)
-
-            saved_filter = await get_user_settings(chat_id, self.users_db_path)
-            self.assertEqual(saved_filter.map_format, "photo")
 
             # 5. Back to the interactive map
             event_interactive = AsyncMock()

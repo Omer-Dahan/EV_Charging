@@ -253,7 +253,6 @@ async def execute_search(
                 text, buttons=buttons, parse_mode="html"
             )
 
-        session.result_msg_id = result_msg.id
         try:
             await searching_msg.delete()
         except Exception:
