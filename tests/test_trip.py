@@ -205,9 +205,9 @@ class TestFindStationNearPoint(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(relaxed["power_kw"], 100.0)
 
     async def test_relaxes_all_the_way_to_very_slow_station_as_last_resort(self):
-        _insert_station(self.db_path, "1", "Slow AC Station", 33.0, 35.0, max_power_kw=7.0)
+        _insert_station(self.db_path, "1", "Slow AC Station", 31.78, 35.2, max_power_kw=7.0)
 
-        station, relaxed = await find_station_near_point(self.db_path, 33.0, 35.0)
+        station, relaxed = await find_station_near_point(self.db_path, 31.78, 35.2)
         self.assertIsNotNone(station)
         self.assertEqual(station["name"], "Slow AC Station")
         self.assertEqual(relaxed["power_kw"], 1.0)
@@ -224,8 +224,8 @@ class TestFindStationNearPoint(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(station)
 
     async def test_respects_user_min_power_preference(self):
-        _insert_station(self.db_path, "1", "200kW Station", 31.5, 35.5, max_power_kw=200.0)
-        station, relaxed = await find_station_near_point(self.db_path, 31.5, 35.5, min_power_kw=200.0)
+        _insert_station(self.db_path, "1", "200kW Station", 31.78, 35.2, max_power_kw=200.0)
+        station, relaxed = await find_station_near_point(self.db_path, 31.78, 35.2, min_power_kw=200.0)
         self.assertIsNotNone(station)
         self.assertEqual(relaxed["power_kw"], 200.0)
 
@@ -257,13 +257,13 @@ class TestFindStationNearPoint(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(relaxed["providers"])
 
     async def test_excluded_station_is_skipped(self):
-        _insert_station(self.db_path, "1", "עמדה שכבר בשימוש", 31.4, 35.4, max_power_kw=200.0)
-        _insert_station(self.db_path, "2", "עמדה חלופית", 31.4, 35.41, max_power_kw=150.0)
+        _insert_station(self.db_path, "1", "עמדה שכבר בשימוש", 31.78, 35.2, max_power_kw=200.0)
+        _insert_station(self.db_path, "2", "עמדה חלופית", 31.78, 35.21, max_power_kw=150.0)
 
-        used, _ = await find_station_near_point(self.db_path, 31.4, 35.4)
+        used, _ = await find_station_near_point(self.db_path, 31.78, 35.2)
         self.assertEqual(used["name"], "עמדה שכבר בשימוש")
 
-        other, _ = await find_station_near_point(self.db_path, 31.4, 35.4, exclude_ids={used["id"]})
+        other, _ = await find_station_near_point(self.db_path, 31.78, 35.2, exclude_ids={used["id"]})
         self.assertIsNotNone(other)
         self.assertEqual(other["name"], "עמדה חלופית")
 
