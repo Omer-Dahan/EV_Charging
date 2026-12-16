@@ -386,7 +386,7 @@
       var t = i / steps;
       coords.push({ lat: origin.lat + (destination.lat - origin.lat) * t, lng: origin.lng + (destination.lng - origin.lng) * t });
     }
-    var distanceKm = TripLogic.haversineKm(origin.lat, origin.lng, destination.lat, destination.lng);
+    var distanceKm = TripLogic.haversineKm(origin.lat, origin.lng, destination.lat, destination.lng) * TripLogic.ROAD_DETOUR_FACTOR;
     return { coords: coords, distanceKm: distanceKm, durationMin: distanceKm / 80 * 60, isFallback: true };
   }
 
@@ -633,7 +633,7 @@
         var stations = EVMap.getStations();
         var plan = botPlanFromLink
           ? planFromBot(botPlanFromLink, stations, route)
-          : TripLogic.planTripStops(route.coords, stations, vehicle, { searchRadiiKm: [5, 10, 15], preferMinPowerKw: 50 });
+          : TripLogic.planTripStops(route.coords, stations, vehicle, { searchRadiiKm: [5, 10, 15], preferMinPowerKw: 50, roadFactor: route.isFallback ? TripLogic.ROAD_DETOUR_FACTOR : 1 });
         botPlanFromLink = null; // later manual recalculations use the page's own planner
         renderTripOnMap(route, plan, tripState.origin, tripState.destination);
         renderSummary(route, plan, vehicle);

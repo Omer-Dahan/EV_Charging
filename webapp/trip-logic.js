@@ -124,8 +124,17 @@
     return null;
   }
 
+  // Straight-line distance understates a real drive; the bot uses 1.25 when
+  // routing is unavailable (bot/services/trip_planner.py TRIP_ROAD_DISTANCE_FACTOR).
+  var ROAD_DETOUR_FACTOR = 1.25;
+
+  // Same rule as the bot: the margin is subtracted from the battery percentage
+  // (range * (battery - margin) / 100), not multiplied on top of it. The old
+  // product form let a 20% start reach the first stop with almost nothing left.
   function effectiveRangeKm(vehicle) {
-    return vehicle.rangeKm * (vehicle.batteryPercent / 100) * (1 - vehicle.safetyMarginPercent / 100);
+    var usablePercent = vehicle.batteryPercent - vehicle.safetyMarginPercent;
+    if (usablePercent <= 0) return 0;
+    return vehicle.rangeKm * (usablePercent / 100);
   }
 
   function fullEffectiveRangeKm(vehicle) {
@@ -154,6 +163,9 @@
     var preferMinPowerKw = options.preferMinPowerKw || 50;
 
     var cumulative = routeCumulativeDistances(routeCoords);
+    // roadFactor > 1 stretches a straight-line fallback route to a road-like length.
+    var roadFactor = options.roadFactor || 1;
+    if (roadFactor !== 1) cumulative = cumulative.map(function (c) { return c * roadFactor; });
     var totalDistanceKm = cumulative[cumulative.length - 1];
     var startRangeKm = effectiveRangeKm(vehicle);
     var rechargedRangeKm = fullEffectiveRangeKm(vehicle);
@@ -201,6 +213,7 @@
     pointToSegmentKm: pointToSegmentKm,
     buildStationGrid: buildStationGrid,
     candidateIndexesNear: candidateIndexesNear,
+    ROAD_DETOUR_FACTOR: ROAD_DETOUR_FACTOR,
     effectiveRangeKm: effectiveRangeKm,
     fullEffectiveRangeKm: fullEffectiveRangeKm,
     energyForDistanceKwh: energyForDistanceKwh,
