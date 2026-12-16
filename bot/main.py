@@ -1,8 +1,13 @@
 import asyncio
 import logging
 import os
+import sys
+from pathlib import Path
 
 from telethon import TelegramClient
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "data"))
+import manual_stations  # noqa: E402
 
 from bot.config import settings
 from bot.handlers import start, location, callbacks, admin, trip
@@ -17,6 +22,14 @@ async def main():
 
     # 1. Setup error tracking for health diagnostics
     setup_error_tracker()
+
+    # 1b. A git pull replaces the station DB: bring back stations added through the bot.
+    try:
+        restored = manual_stations.restore(settings.db_path)
+        if restored:
+            logging.info("Restored %d manually added station(s) after a database update", restored)
+    except Exception:
+        logging.exception("Failed to restore manually added stations")
 
     # 2. Initialise users DB and stats tables
     await init_users_db(settings.users_db_path)

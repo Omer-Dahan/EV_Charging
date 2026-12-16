@@ -6,10 +6,15 @@ import logging
 import re
 import sqlite3
 from typing import Optional, Tuple
+import sys
 import uuid
+from pathlib import Path
 
 from telethon import TelegramClient, events
 from telethon.tl.custom import Button
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "data"))
+import manual_stations  # noqa: E402
 
 from bot.config import settings, is_admin, WEBAPP_URL
 from bot.services.formatter import _connectors_block
@@ -254,19 +259,6 @@ def _insert_manual_station_sync(db_path: str, data: dict) -> int:
     stations_count = len(connectors) if isinstance(connectors, list) and connectors else 1
     updated_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
-    sql = """
-        INSERT INTO locations (
-            cello_id, name, address, city, lat, lng,
-            provider_id, provider_name, max_per_kwh, has_tariffs,
-            payment_options, facilities, status_summary, connectors,
-            stations_count, updated_at, sources, is_gov_official
-        ) VALUES (
-            :cello_id, :name, :address, :city, :lat, :lng,
-            :provider_id, :provider_name, :max_per_kwh, :has_tariffs,
-            :payment_options, :facilities, :status_summary, :connectors,
-            :stations_count, :updated_at, :sources, :is_gov_official
-        )
-    """
     params = {
         "cello_id": cello_id,
         "name": name,
@@ -289,9 +281,12 @@ def _insert_manual_station_sync(db_path: str, data: dict) -> int:
     }
     with sqlite3.connect(db_path) as conn:
         cursor = conn.cursor()
-        cursor.execute(sql, params)
+        cursor.execute(manual_stations.INSERT_SQL, params)
         conn.commit()
-        return cursor.lastrowid
+        row_id = cursor.lastrowid
+    # The database is replaced by `git pull`; the ledger lets the row come back.
+    manual_stations.record(db_path, params)
+    return row_id
 
 
 async def insert_manual_station(db_path: str, data: dict) -> int:
@@ -433,7 +428,8 @@ def register_handlers(client: TelegramClient) -> None:
                 await event.edit(
                     f"✅ <b>העמדה \"{html.escape(name)}\" נוספה בהצלחה למאגר!</b> 🎉\n\n"
                     f"🔢 מזהה במאגר: <code>{row_id}</code>\n"
-                    "העמדה זמינה כעת בחיפוש ובמפת העמדות.",
+                    "העמדה זמינה בחיפוש בבוט ונשמרת גם לאחר עדכון השרת. "
+                    "היא תופיע באפליקציית הווב ובמפה רק אחרי ייצוא מחדש של העמדות (webapp/export_stations.py).",
                     buttons=admin_keyboard(),
                     parse_mode="html",
                 )
