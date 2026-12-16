@@ -18,6 +18,7 @@ sys.path.insert(0, str(REPO_ROOT / "data"))
 import coordinate_guards  # noqa: E402
 import identity_flag  # noqa: E402
 import junk_rows  # noqa: E402
+import manual_stations  # noqa: E402
 import provider_names  # noqa: E402
 import unlocated_stations  # noqa: E402
 
@@ -56,6 +57,7 @@ def max_power(connectors_short: list[dict]) -> float:
 
 
 def export(db_path=DB_PATH, out_path=OUT_PATH) -> None:
+    manual_stations.restore(db_path)
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     cols = {c[1] for c in conn.execute("PRAGMA table_info(locations)")}

@@ -72,3 +72,4 @@ webapp/*.bak2
 data/*.bak
 data/location_audit_report_test.md
 .agent-progress.md
+data/manual_stations.json
