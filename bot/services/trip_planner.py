@@ -340,41 +340,6 @@ def _matches_step(
     return True
 
 
-async def find_station_near_point(
-    db_path: str,
-    lat: float,
-    lng: float,
-    min_power_kw: Optional[float] = None,
-    max_price: Optional[float] = None,
-    allowed_providers: Optional[list[str]] = None,
-    exclude_ids: Optional[Iterable] = None,
-) -> tuple[Optional[dict], dict]:
-    """
-    מוצא את עמדת הטעינה המתאימה ביותר בסביבת נקודה, תוך כיבוד העדפות המשתמש
-    (הספק מינימלי, מחיר מקסימלי, מפעילים מועדפים) ורדיוס חיפוש הולך וגדל.
-
-    אם לא נמצאה עמדה שעומדת בכל ההעדפות, ההעדפות מוקלות בהדרגה לפי _relaxation_steps
-    עד שנמצאת עמדה או שאוזלות האפשרויות. exclude_ids מדלג על עמדות שכבר נבחרו
-    לעצירה אחרת באותה נסיעה. מחזיר (עמדה או None, dict המתאר אילו הקלות בוצעו).
-    """
-    excluded = set(exclude_ids or ())
-    for step in _relaxation_steps(min_power_kw, max_price, allowed_providers):
-        for radius_km in TRIP_SEARCH_RADII_KM:
-            stations = await find_nearby(
-                db_path, lat, lng, radius_km=radius_km, sort_by="speed", limit=50,
-                max_price=None if step["price"] else max_price,
-            )
-            matches = [
-                s for s in stations
-                if s.get("id") not in excluded
-                and _matches_step(s, step, max_price, allowed_providers)
-            ]
-            if matches:
-                matches.sort(key=lambda s: (-s.get("max_power", 0.0), s.get("distance_km", math.inf)))
-                return matches[0], dict(step)
-    return None, {"providers": False, "price": False, "power_kw": None}
-
-
 def _leg_sample_points(from_km: float, to_km: float) -> list[float]:
     """נקודות דגימה על המסלול בתוך קטע, בצפיפות שמבטיחה שרדיוס החיפוש סביב כל נקודה
     מכסה את הקטע כולו בלי חורים."""

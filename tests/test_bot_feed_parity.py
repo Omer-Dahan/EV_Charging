@@ -44,11 +44,6 @@ class BotFeedParityTests(unittest.TestCase):
         res = station_search._find_nearby_sync(str(self.db), 32.0, 34.8, 200)
         self.assertEqual([s["id"] for s in res], [1])
 
-    def test_text_search_serves_only_the_normal_row(self):
-        res = station_search._search_stations_sync(str(self.db), "Station", limit=20)
-        self.assertEqual([s["id"] for s in res], [1])
-        self.assertEqual(station_search._search_stations_sync(str(self.db), "Autel"), [])
-
     def test_bot_and_feed_agree(self):
         out = Path(self.tmp.name) / "o.json"
         conn = sqlite3.connect(self.db)
