@@ -1,3 +1,4 @@
+import asyncio
 import html
 import logging
 import os
@@ -280,6 +281,23 @@ def _is_text_search(e: events.NewMessage.Event) -> bool:
     return True
 
 
+_background_tasks: set = set()
+
+
+async def _track_user(event, chat_id: int) -> None:
+    """רושם את המשתמש ברקע. כשל צפוי בשליפת השולח נרשם ללוג; שגיאת תכנות לא נבלעת."""
+    try:
+        sender = await event.get_sender()
+    except Exception:
+        logger.warning("Could not fetch sender for chat_id=%s", chat_id, exc_info=True)
+        return
+    first_name = getattr(sender, "first_name", "") or ""
+    username = getattr(sender, "username", "") or ""
+    task = asyncio.create_task(ensure_user(chat_id, first_name, username, settings.users_db_path))
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+
+
 def register_handlers(client: TelegramClient) -> None:
     @client.on(events.NewMessage(func=lambda e: bool(e.geo)))
     async def handle_location(event: events.NewMessage.Event) -> None:
@@ -289,13 +307,7 @@ def register_handlers(client: TelegramClient) -> None:
             return
         if getattr(session, "trip_state", None) is not None:
             return
-        try:
-            sender = await event.get_sender()
-            first_name = getattr(sender, "first_name", "") or ""
-            username = getattr(sender, "username", "") or ""
-            asyncio.create_task(ensure_user(chat_id, first_name, username, settings.users_db_path))
-        except Exception:
-            pass
+        await _track_user(event, chat_id)
         session = get_session(chat_id)
         session.location_name = None
         await execute_search(event, chat_id, event.geo.lat, event.geo.long, location_name=None)
@@ -303,13 +315,7 @@ def register_handlers(client: TelegramClient) -> None:
     @client.on(events.NewMessage(func=_is_text_search))
     async def handle_text_query(event: events.NewMessage.Event) -> None:
         chat_id = event.chat_id
-        try:
-            sender = await event.get_sender()
-            first_name = getattr(sender, "first_name", "") or ""
-            username = getattr(sender, "username", "") or ""
-            asyncio.create_task(ensure_user(chat_id, first_name, username, settings.users_db_path))
-        except Exception:
-            pass
+        await _track_user(event, chat_id)
         raw_text = event.text.strip()
 
         # 1. בדיקה אם נשלחו קואורדינטות ישירות או לינק מפות
