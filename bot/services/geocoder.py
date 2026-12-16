@@ -7,6 +7,7 @@ from typing import Optional
 import requests
 
 from bot.config import settings
+from bot.services.log_safety import describe_request_error
 from bot.services.station_search import haversine_km, is_in_israel
 
 logger = logging.getLogger(__name__)
@@ -156,8 +157,9 @@ def _geocode_geoapify_sync(text: str, api_key: str) -> list[dict]:
             name = _clean_address_text(formatted, props)
             raw_results.append({"name": name, "lat": lat, "lng": lng})
         return _deduplicate_results(raw_results)
-    except Exception:
-        logger.warning("Geoapify geocoding failed for query=%r", text, exc_info=True)
+    except Exception as exc:
+        # The exception text carries the request URL (and the key), so log a summary only.
+        logger.warning("Geoapify geocoding failed for query=%r: %s", text, describe_request_error(exc))
         return []
 
 
