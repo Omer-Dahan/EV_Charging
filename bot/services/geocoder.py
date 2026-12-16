@@ -159,7 +159,7 @@ def _geocode_geoapify_sync(text: str, api_key: str) -> list[dict]:
         return _deduplicate_results(raw_results)
     except Exception as exc:
         # The exception text carries the request URL (and the key), so log a summary only.
-        logger.warning("Geoapify geocoding failed for query=%r: %s", text, describe_request_error(exc))
+        logger.warning("Geoapify geocoding failed: %s", describe_request_error(exc))
         return []
 
 
@@ -197,8 +197,8 @@ def _geocode_nominatim_sync(text: str) -> list[dict]:
             name = _clean_address_text(display_name, props)
             raw_results.append({"name": name, "lat": lat, "lng": lng})
         return _deduplicate_results(raw_results)
-    except Exception:
-        logger.warning("Nominatim geocoding failed for query=%r", text, exc_info=True)
+    except Exception as exc:
+        logger.warning("Nominatim geocoding failed: %s", describe_request_error(exc))
         return []
 
 
@@ -232,7 +232,7 @@ async def geocode(text: str) -> list[dict]:
     if cached_entry is not None:
         cached_results, cached_at = cached_entry
         if time.monotonic() - cached_at < _GEOCODE_CACHE_TTL:
-            logger.info("geocode cache hit query=%r results=%d", cleaned_query, len(cached_results))
+            logger.info("geocode cache hit results=%d", len(cached_results))
             return cached_results
         # Entry expired — remove it so a fresh request is made.
         del _geocode_cache[cache_key]
@@ -242,14 +242,14 @@ async def geocode(text: str) -> list[dict]:
     if api_key:
         results = await asyncio.to_thread(_geocode_geoapify_sync, cleaned_query, api_key)
         if results:
-            logger.info("geocoded via Geoapify query=%r results=%d", cleaned_query, len(results))
+            logger.info("geocoded via Geoapify results=%d", len(results))
             _store_in_cache(cache_key, results)
             return results
 
     # 2. נפילה ל-Nominatim אם Geoapify נכשל או לא הוגדר מפתח
     await _nominatim_rate_limit()
     results = await asyncio.to_thread(_geocode_nominatim_sync, cleaned_query)
-    logger.info("geocoded via Nominatim query=%r results=%d", cleaned_query, len(results))
+    logger.info("geocoded via Nominatim results=%d", len(results))
     if results:
         _store_in_cache(cache_key, results)
     return results

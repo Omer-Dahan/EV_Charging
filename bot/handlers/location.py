@@ -129,8 +129,8 @@ async def perform_search(
         session.location_name = location_name
 
     logger.info(
-        "search chat_id=%s lat=%.3f lng=%.3f radius=%s results=%d all=%d loc=%s sort_by=%s",
-        chat_id, lat, lng, radius_km, len(results), len(all_results), session.location_name, getattr(session, "sort_by", "distance"),
+        "search radius=%s results=%d all=%d named=%s sort_by=%s",
+        radius_km, len(results), len(all_results), location_name is not None, getattr(session, "sort_by", "distance"),
     )
     try:
         await record_search_event(
