@@ -239,7 +239,7 @@ def _find_nearby_sync(
             lat IS NOT NULL AND lng IS NOT NULL
             AND lat BETWEEN :lat_min AND :lat_max
             AND lng BETWEEN :lon_min AND :lon_max
-            AND (:max_price IS NULL OR max_per_kwh IS NULL OR max_per_kwh <= :max_price)
+            AND (:max_price IS NULL OR max_per_kwh <= :max_price)
     """
     params = {
         "lat_min": lat_min, "lat_max": lat_max,
