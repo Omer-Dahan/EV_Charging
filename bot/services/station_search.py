@@ -4,7 +4,12 @@ import math
 import json
 import asyncio
 import unicodedata
+from pathlib import Path
+import sys
 from typing import Optional, Tuple, Union
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "data"))
+import feed_rules  # noqa: E402
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -247,6 +252,8 @@ def _find_nearby_sync(
         conn.execute("PRAGMA journal_mode=WAL")
         conn.row_factory = sqlite3.Row
         rows = conn.execute(query, params).fetchall()
+        rejected = feed_rules.rejected_ids(conn)
+    rows = [r for r in rows if r["id"] not in rejected]
 
     results = []
     for row in rows:
@@ -443,6 +450,8 @@ def _search_stations_sync(
                 OR city LIKE :like
                 OR provider_name LIKE :like
         """, {"like": f"%{raw_query}%"}).fetchall()
+        rejected = feed_rules.rejected_ids(conn)
+    rows = [r for r in rows if r["id"] not in rejected]
 
     # If no direct LIKE match and we have a transliteration, search by that too
     translit_rows: list = []
@@ -463,6 +472,8 @@ def _search_stations_sync(
                     OR city LIKE :like
                     OR provider_name LIKE :like
             """, {"like": f"%{translit_target}%"}).fetchall()
+            rejected = feed_rules.rejected_ids(conn)
+        translit_rows = [r for r in translit_rows if r["id"] not in rejected]
 
     all_rows = list(rows) + [r for r in translit_rows if r["id"] not in {row["id"] for row in rows}]
 
