@@ -9,7 +9,7 @@ from typing import Optional
 
 from telethon.tl.custom import Button
 
-from bot.keyboards.inline import trip_geocode_selection_keyboard, trip_myplans_keyboard
+from bot.keyboards.inline import nav_urls, trip_geocode_selection_keyboard, trip_myplans_keyboard
 from bot.services.formatter import format_duration, format_trip_plan
 from bot.services.station_search import get_station_max_power
 
@@ -256,9 +256,10 @@ def render_plan(plan: dict, origin_name: str, dest_name: str, plan_id: Optional[
     rows = []
     for stop in plan.get("stops") or []:
         station = stop["station"]
+        waze_url, _ = nav_urls(station["lat"], station["lng"])
         rows.append([Button.url(
             f'🚗 ניווט לעצירה {stop["segment_index"]}',
-            url=f'https://waze.com/ul?ll={station["lat"]},{station["lng"]}&navigate=yes',
+            url=waze_url,
         )])
     if plan_id is not None:
         rows.append([Button.inline("📋 פירוט מלא", data=f"trip:details:{plan_id}".encode("utf-8"))])

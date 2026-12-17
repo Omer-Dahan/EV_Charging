@@ -237,10 +237,18 @@
     return (pr === null || pr === undefined) ? "לא צוין" : ('עד ' + pr.toFixed(2) + ' ₪ לקוט"ש');
   }
 
+  function navUrls(lat, lng) {
+    return {
+      waze: "https://waze.com/ul?ll=" + lat + "," + lng + "&navigate=yes",
+      gmap: "https://www.google.com/maps/dir/?api=1&destination=" + lat + "," + lng,
+    };
+  }
+
   function popupHtml(s) {
     var addr = [s.a, s.c].filter(Boolean).join(", ");
-    var wazeUrl = "https://waze.com/ul?ll=" + s.lat + "," + s.lng + "&navigate=yes";
-    var gmapUrl = "https://www.google.com/maps/dir/?api=1&destination=" + s.lat + "," + s.lng;
+    var urls = navUrls(s.lat, s.lng);
+    var wazeUrl = urls.waze;
+    var gmapUrl = urls.gmap;
 
     var html = '<div class="popup-header">' +
       '<div class="popup-icon">' + icon("zap") + "</div>" +
@@ -711,6 +719,7 @@
     escapeHtml: escapeHtml,
     connectorsText: connectorsText,
     priceText: priceText,
+    navUrls: navUrls,
     addResetViewControl: addResetViewControl,
     registerPane: registerPane,
     setActivePane: setActivePane,

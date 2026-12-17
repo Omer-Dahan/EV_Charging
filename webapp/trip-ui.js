@@ -506,8 +506,9 @@
   }
 
   function buildStopPopupHtml(s, index, distanceFromStartKm) {
-    var wazeUrl = "https://waze.com/ul?ll=" + s.lat + "," + s.lng + "&navigate=yes";
-    var gmapUrl = "https://www.google.com/maps/dir/?api=1&destination=" + s.lat + "," + s.lng;
+    var urls = EVMap.navUrls(s.lat, s.lng);
+    var wazeUrl = urls.waze;
+    var gmapUrl = urls.gmap;
     var html = '<div class="popup-header"><div class="popup-icon">' + icon("zap") + "</div>" +
       '<div class="popup-name">' + (index + 1) + ". " + escapeHtml(s.n || "עמדת טעינה") + "</div></div>";
     if (s.p) html += '<div class="popup-line">' + icon("building-2") + "<span>" + escapeHtml(s.p) + "</span></div>";
