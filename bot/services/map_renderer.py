@@ -12,6 +12,7 @@ from urllib.parse import quote, urlencode
 import requests
 from PIL import Image, ImageDraw, ImageFont
 
+from bot import hosts
 from bot.config import settings
 from bot.services.log_safety import describe_request_error
 from bot.services.station_search import apply_smart_mix, get_station_max_power, haversine_km
@@ -25,7 +26,7 @@ OUTPUT_HEIGHT = 1200
 MIN_ZOOM = 7
 MAX_ZOOM = 19
 MAX_MAP_STATIONS = 50
-TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+TILE_PATH = "/{z}/{x}/{y}.png"
 USER_AGENT = "ev-charging-bot/1.0 (Telegram bot for EV charging station search in Israel)"
 TILE_TIMEOUT_SEC = 5
 BBOX_PADDING_RATIO = 0.08
@@ -60,7 +61,7 @@ TRIP_SQUARE_SIZE = (1280, 1280)
 # כשיש מפתח חינמי (MAP_PROVIDER_KEY ב-.env), משתמשים ב-Geoapify: אריחי osm-carto
 # עם תמיכה מלאה בעברית (RTL תקין ושמות עבריים), רזולוציה גבוהה (1600x1200) וסמנים מותאמים.
 # בלי מפתח - נופלים אוטומטית חזרה לרינדור OSM+PIL המקומי (_render_map_sync).
-GEOAPIFY_STATIC_URL = "https://maps.geoapify.com/v1/staticmap"
+GEOAPIFY_STATIC_PATH = "/v1/staticmap"
 GEOAPIFY_STYLE = "osm-carto"
 GEOAPIFY_LANG = "he"
 GEOAPIFY_CONNECT_TIMEOUT_SEC = 10
@@ -234,7 +235,7 @@ def _fetch_tile(session: requests.Session, zoom: int, x: int, y: int, n_tiles: i
         return None
     try:
         resp = session.get(
-            TILE_URL.format(z=zoom, x=x, y=y),
+            (hosts.OSM_TILE_HOST + TILE_PATH).format(z=zoom, x=x, y=y),
             headers={"User-Agent": USER_AGENT},
             timeout=TILE_TIMEOUT_SEC,
         )
@@ -509,7 +510,7 @@ def _render_map_geoapify_sync(
         "area": f"rect:{lon_min},{lat_max},{lon_max},{lat_min}",
         "format": "png",
     }
-    url = f"{GEOAPIFY_STATIC_URL}?{urlencode(params)}&" + "&".join(f"marker={m}" for m in markers)
+    url = f"{hosts.GEOAPIFY_MAPS_HOST}{GEOAPIFY_STATIC_PATH}?{urlencode(params)}&" + "&".join(f"marker={m}" for m in markers)
     return _fetch_geoapify_png(url)
 
 
@@ -706,7 +707,7 @@ def _render_trip_map_geoapify_sync(
         "format": "png",
     }
     url = (
-        f"{GEOAPIFY_STATIC_URL}?{urlencode(params)}"
+        f"{hosts.GEOAPIFY_MAPS_HOST}{GEOAPIFY_STATIC_PATH}?{urlencode(params)}"
         f"&geometry={geometry}&" + "&".join(f"marker={m}" for m in markers)
     )
     return _fetch_geoapify_png(url)

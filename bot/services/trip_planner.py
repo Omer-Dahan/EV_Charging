@@ -6,6 +6,7 @@ from typing import Iterable, Optional
 
 import requests
 
+from bot import hosts
 from bot.services.station_search import find_nearby, haversine_km
 
 logger = logging.getLogger(__name__)
@@ -44,7 +45,7 @@ TRIP_MAX_STOPS = 12
 TRIP_ROAD_DISTANCE_FACTOR = 1.25
 
 # OSRM הציבורי - ניתוב חינמי ללא מפתח. כישלון/timeout מפיל אותנו חזרה לקו אווירי.
-TRIP_OSRM_URL = "https://router.project-osrm.org/route/v1/driving/{lng1},{lat1};{lng2},{lat2}"
+TRIP_OSRM_PATH = "/route/v1/driving/{lng1},{lat1};{lng2},{lat2}"
 TRIP_ROUTING_TIMEOUT_S = 6.0
 
 TRIP_SEARCH_RADII_KM: tuple[float, ...] = (10.0, 20.0, 40.0)
@@ -181,7 +182,7 @@ def _parse_osrm_payload(payload: dict) -> Optional[dict]:
 def _fetch_osrm_route_sync(
     origin_lat: float, origin_lng: float, dest_lat: float, dest_lng: float, timeout_s: float
 ) -> Optional[dict]:
-    url = TRIP_OSRM_URL.format(lat1=origin_lat, lng1=origin_lng, lat2=dest_lat, lng2=dest_lng)
+    url = hosts.OSRM_HOST + TRIP_OSRM_PATH.format(lat1=origin_lat, lng1=origin_lng, lat2=dest_lat, lng2=dest_lng)
     response = requests.get(
         url, params={"overview": "simplified", "geometries": "geojson"}, timeout=timeout_s
     )

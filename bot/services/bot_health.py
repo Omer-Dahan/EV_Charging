@@ -8,6 +8,8 @@ from urllib.parse import quote
 
 import requests
 
+from bot import hosts
+
 logger = logging.getLogger(__name__)
 
 # שעת עליית הבוט
@@ -94,7 +96,7 @@ def format_bytes(size_bytes: int) -> str:
 def _check_geoapify_sync(api_key: str) -> str:
     if not api_key.strip():
         return "לא הוגדר (משתמש ב-OSM מקומי) ℹ️"
-    url = f"https://maps.geoapify.com/v1/staticmap?apiKey={quote(api_key.strip())}&style=osm-carto&width=10&height=10&center=lonlat:34.78,32.08&zoom=10&format=png"
+    url = f"{hosts.GEOAPIFY_MAPS_HOST}/v1/staticmap?apiKey={quote(api_key.strip())}&style=osm-carto&width=10&height=10&center=lonlat:34.78,32.08&zoom=10&format=png"
     try:
         resp = requests.get(url, timeout=3.5)
         if resp.status_code == 200:

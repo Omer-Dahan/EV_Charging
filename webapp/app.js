@@ -65,12 +65,18 @@
   renderThemeControl(currentTheme());
   syncTelegramChrome();
 
+  var HOSTS = {
+    osmTiles: "https://tile.openstreetmap.org",
+    nominatim: "https://nominatim.openstreetmap.org",
+    osrm: "https://router.project-osrm.org",
+  };
+
   // One definition for both maps. OSM's standard style is light-only, but its
   // Hebrew and Arabic place names are the reason this map uses it at all, and
   // every keyless dark basemap on offer is Latin-labelled -- so dark mode
   // recolours these same tiles in CSS instead of swapping the source.
   function addBaseTiles(targetMap) {
-    return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    return L.tileLayer(HOSTS.osmTiles + "/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap contributors",
     }).addTo(targetMap);
@@ -704,6 +710,7 @@
   // pane. It borrows the station list and the shared formatting helpers, but
   // no map state: the two maps never touch each other's layers or viewport.
   window.EVMap = {
+    hosts: HOSTS,
     mainMap: map,
     defaultView: DEFAULT_VIEW,
     israelBounds: ISRAEL_BOUNDS,
