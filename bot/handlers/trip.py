@@ -9,7 +9,7 @@ from telethon.tl.custom import Button
 
 from bot.config import settings
 from bot.handlers import trip_screens as screens
-from bot.handlers.common import is_cancel
+from bot.handlers.common import is_cancel, reset_trip_state
 from bot.handlers.location import ERROR_GENERIC, LOCATION_PROMPT_MESSAGE
 from bot.keyboards.inline import trip_map_keyboard, welcome_keyboard
 from bot.keyboards.reply import location_request_keyboard
@@ -47,17 +47,6 @@ TRIP_MAP_LINK_MESSAGE = (
     "הכפתור פותח מפה חיה עם המוצא והיעד של הנסיעה. המסלול ועצירות הטעינה מחושבים שם, "
     "ואפשר לשנות את נתוני הרכב ולחשב מחדש."
 )
-
-
-def _reset_trip_state(session) -> None:
-    """מנקה את מצב הזרימה. מזהי ההודעות לא נוגעים כאן - הם מנוהלים במקום שבו
-    מחליטים אם לערוך את ההודעה הקיימת או לפתוח חדשה."""
-    session.trip_state = None
-    session.trip_destination = None
-    session.trip_origin = None
-    session.trip_geocode_candidates = []
-    session.trip_started_at = None
-    session.trip_busy = False
 
 
 def _flow_expired(session) -> bool:
@@ -191,7 +180,7 @@ async def _start_trip_flow(event, chat_id: int, fresh_message: bool) -> None:
     """fresh_message=True כשהמשתמש הקליד /trip - אז נשלחת הודעת זרימה חדשה ותוכנית
     קודמת שכבר על המסך נשארת שלמה. מ-callback עורכים את ההודעה שנלחצה."""
     session = get_session(chat_id)
-    _reset_trip_state(session)
+    reset_trip_state(session)
     if fresh_message:
         # ההודעה הקודמת (ואם יש - המפה שלה) נשארות בצ'אט כהיסטוריה, כבר לא שלנו.
         session.trip_message_id = None
@@ -204,7 +193,7 @@ async def _start_trip_flow(event, chat_id: int, fresh_message: bool) -> None:
 
 
 async def _show_expired(event, chat_id: int, session) -> None:
-    _reset_trip_state(session)
+    reset_trip_state(session)
     await _show_trip_step(event, chat_id, session, *screens.render_expired())
 
 
@@ -341,7 +330,7 @@ async def _finalize_trip(
         await _show_trip_step(event, chat_id, session, *screens.render_generic_error())
         return
 
-    _reset_trip_state(session)
+    reset_trip_state(session)
 
     # שומרים לפני התצוגה כדי שכפתור "פירוט מלא" יוכל להצביע על התוכנית ב-DB
     # (וכך ימשיך לעבוד גם אחרי restart של הבוט).
@@ -442,7 +431,7 @@ def _is_trip_text(e: events.NewMessage.Event) -> bool:
         return False
     if _flow_expired(session):
         # הזרימה נזנחה מזמן: משחררים אותה כאן כדי שההודעה תיפול ל-handler החיפוש הרגיל.
-        _reset_trip_state(session)
+        reset_trip_state(session)
         return False
     return True
 
@@ -454,7 +443,7 @@ def _is_trip_location(e: events.NewMessage.Event) -> bool:
     if session.trip_state != "awaiting_origin":
         return False
     if _flow_expired(session):
-        _reset_trip_state(session)
+        reset_trip_state(session)
         return False
     return True
 
@@ -605,7 +594,7 @@ def register_handlers(client: TelegramClient) -> None:
                 await _start_trip_flow(event, chat_id, fresh_message=False)
             elif data == "trip:cancel":
                 await event.answer()
-                _reset_trip_state(session)
+                reset_trip_state(session)
                 await _clear_trip_map(event, chat_id, session)
                 await event.edit(
                     LOCATION_PROMPT_MESSAGE,

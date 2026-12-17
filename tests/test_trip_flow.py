@@ -393,10 +393,39 @@ class TestCancelAndRebind(TripFlowTestCase):
 
     async def test_new_search_callback_also_clears_the_flow(self):
         self.session.trip_state = "awaiting_origin"
+        self.session.trip_destination = {"lat": 29.5, "lng": 34.9}
+        self.session.trip_origin = {"lat": 32.0, "lng": 34.8}
+        self.session.trip_started_at = 123.4
+        self.session.trip_busy = True
+        self.session.trip_geocode_candidates = [{"name": "תל אביב"}]
         nav_client = FakeClient()
         callbacks.register_handlers(nav_client)
         await nav_client.dispatch(FakeCallbackEvent(b"nav:new_search", self.chat_id, message_id=10))
         self.assertIsNone(self.session.trip_state)
+        self.assertIsNone(self.session.trip_destination)
+        self.assertIsNone(self.session.trip_origin)
+        self.assertIsNone(self.session.trip_started_at)
+        self.assertFalse(self.session.trip_busy)
+        self.assertEqual(self.session.trip_geocode_candidates, [])
+
+    async def test_location_cancel_clears_entire_trip_state(self):
+        self.session.trip_state = "awaiting_destination"
+        self.session.trip_destination = {"lat": 29.5, "lng": 34.9}
+        self.session.trip_origin = {"lat": 32.0, "lng": 34.8}
+        self.session.trip_started_at = 123.4
+        self.session.trip_busy = True
+        self.session.trip_geocode_candidates = [{"name": "אילת"}]
+        loc_client = FakeClient()
+        location.register_handlers(loc_client)
+
+        await loc_client.dispatch(FakeMessageEvent(self.chat_id, "ביטול"))
+
+        self.assertIsNone(self.session.trip_state)
+        self.assertIsNone(self.session.trip_destination)
+        self.assertIsNone(self.session.trip_origin)
+        self.assertIsNone(self.session.trip_started_at)
+        self.assertFalse(self.session.trip_busy)
+        self.assertEqual(self.session.trip_geocode_candidates, [])
 
     async def test_callback_rebinds_the_flow_message(self):
         """כפתור מהודעה ישנה (אחרי restart) עורך את ההודעה שנלחצה, לא שולח חדשה."""

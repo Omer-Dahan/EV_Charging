@@ -9,7 +9,7 @@ from telethon import TelegramClient, events
 from telethon.tl.custom import Button
 
 from bot.config import settings
-from bot.handlers.common import CANCEL_PATTERN, is_cancel
+from bot.handlers.common import CANCEL_PATTERN, is_cancel, reset_trip_state
 from bot.keyboards.inline import (
     geocode_selection_keyboard,
     interactive_map_keyboard,
@@ -438,9 +438,7 @@ def register_handlers(client: TelegramClient) -> None:
             return
         had_trip_flow = session.trip_state is not None
         trip_message_id = session.trip_message_id
-        session.trip_state = None
-        session.trip_destination = None
-        session.trip_origin = None
+        reset_trip_state(session)
         gps_prompt_id = session.trip_gps_prompt_msg_id
         session.trip_gps_prompt_msg_id = None
         if gps_prompt_id is not None:
