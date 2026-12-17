@@ -80,11 +80,10 @@
   var DEFAULT_ZOOM = 8;
   var FOCUSED_ZOOM = 13;
 
-  // Loose box around Israel (plus the Golan and a margin over the Red Sea at
-  // Eilat) -- not a precise border, just enough to stop the map from being
-  // dragged out to sea or into neighbouring countries, which also caps how
-  // many tiles ever get requested.
-  var ISRAEL_BOUNDS = L.latLngBounds([[29.3, 34.2], [33.4, 35.95]]);
+  // Bounding box of the Israel border polygon used by the bot and Flutter app
+  // (29.48..33.35 lat, 34.27..35.90 lng) -- stops the map from being dragged
+  // out to sea or into neighbouring countries.
+  var ISRAEL_BOUNDS = L.latLngBounds([[29.48, 34.27], [33.35, 35.90]]);
   var MIN_ZOOM = 7;
   var MAX_ZOOM = 17;
 

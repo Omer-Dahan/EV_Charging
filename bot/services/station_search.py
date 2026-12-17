@@ -99,9 +99,17 @@ def station_matches_speed(connectors_raw, speed_filter: str) -> bool:
     return max_power <= max_kw if max_inclusive else max_power < max_kw
 
 
+# תיבת הגבול של פוליגון ישראל מאפליקציית Flutter (lib/core/utils/geo.dart: _israelOutline).
+ISRAEL_LAT_MIN = 29.48
+ISRAEL_LAT_MAX = 33.35
+ISRAEL_LNG_MIN = 34.27
+ISRAEL_LNG_MAX = 35.90
+ISRAEL_BOUNDS = (ISRAEL_LAT_MIN, ISRAEL_LAT_MAX, ISRAEL_LNG_MIN, ISRAEL_LNG_MAX)
+
+
 def is_in_israel(lat: float, lng: float) -> bool:
-    """Bounding Box גסה של ישראל."""
-    return 29.5 <= lat <= 33.3 and 34.2 <= lng <= 35.9
+    """בדיקה שהנקודה נמצאת בגבולות ישראל (תיבת הגבול של הפוליגון)."""
+    return ISRAEL_LAT_MIN <= lat <= ISRAEL_LAT_MAX and ISRAEL_LNG_MIN <= lng <= ISRAEL_LNG_MAX
 
 
 def sort_stations(stations: list[dict], sort_by: str = "distance") -> list[dict]:

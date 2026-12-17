@@ -1,9 +1,10 @@
 import math
 import unittest
 
-from bot.keyboards.inline import nav_urls, station_card_keyboard
+from bot.handlers.admin import is_valid_israel_coord
 from bot.handlers.trip_screens import render_plan
-from bot.services.station_search import haversine_km
+from bot.keyboards.inline import nav_urls, station_card_keyboard
+from bot.services.station_search import ISRAEL_BOUNDS, haversine_km, is_in_israel
 
 
 class TestHaversine(unittest.TestCase):
@@ -50,6 +51,20 @@ class TestNavUrls(unittest.TestCase):
         _, trip_kb = render_plan(plan, "A", "B", None)
         trip_urls = [btn.url for row in trip_kb for btn in row if hasattr(btn, "url")]
         self.assertEqual(trip_urls, [waze])
+
+
+class TestIsInIsrael(unittest.TestCase):
+    def test_bounds_match_app_polygon(self):
+        self.assertEqual(ISRAEL_BOUNDS, (29.48, 33.35, 34.27, 35.9))
+
+    def test_tel_aviv_inside_and_cairo_outside(self):
+        self.assertTrue(is_in_israel(32.0853, 34.7818))   # Tel Aviv
+        self.assertFalse(is_in_israel(30.0444, 31.2357))  # Cairo
+        self.assertTrue(is_in_israel(29.48, 34.91))       # Polygon south edge (Eilat)
+        self.assertTrue(is_in_israel(33.35, 35.80))       # Polygon north edge (Hermon)
+        self.assertFalse(is_in_israel(33.36, 35.80))
+        self.assertTrue(is_valid_israel_coord(32.0853, 34.7818))
+        self.assertFalse(is_valid_israel_coord(30.0444, 31.2357))
 
 
 if __name__ == "__main__":
