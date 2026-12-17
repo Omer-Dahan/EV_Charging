@@ -1,8 +1,25 @@
+import json
+import shutil
+import subprocess
 import unittest
+from pathlib import Path
 
 from bot.handlers import trip_screens
 from bot.keyboards.inline import price_keyboard, trip_price_keyboard
-from bot.services.formatter import format_price, format_station_card
+from bot.services.formatter import format_duration, format_price, format_station_card
+
+ROOT = Path(__file__).resolve().parent.parent
+
+JS_FORMAT_DURATION = """
+const fs = require("fs");
+const vm = require("vm");
+const src = fs.readFileSync(process.argv[1], "utf8");
+const m = src.match(/function formatDuration\\(totalMinutes\\)[\\s\\S]*?\\n  \\}/);
+if (!m) throw new Error("formatDuration not found");
+const fn = vm.runInNewContext("(" + m[0] + ")");
+const mins = JSON.parse(process.argv[2]);
+console.log(JSON.stringify(mins.map((x) => fn(x))));
+"""
 
 
 class TestFormatPrice(unittest.TestCase):
@@ -39,6 +56,26 @@ class TestFormatPrice(unittest.TestCase):
         }
         text, _ = trip_screens.render_plan(plan, "A", "B", None)
         self.assertIn('0.99 ₪ לקוט"ש', text)
+
+
+class TestFormatDuration(unittest.TestCase):
+    def test_bot_duration_for_95_60_125_and_under_hour(self):
+        self.assertEqual(format_duration(95 / 60), "1 שע׳ 35 דק׳")
+        self.assertEqual(format_duration(60 / 60), "1 שע׳")
+        self.assertEqual(format_duration(125 / 60), "2 שע׳ 5 דק׳")
+        self.assertEqual(format_duration(45 / 60), "45 דק׳")
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_bot_and_webapp_agree_on_95_60_125_minutes(self):
+        minutes = [45, 60, 95, 125]
+        res = subprocess.run(
+            ["node", "-e", JS_FORMAT_DURATION, str(ROOT / "webapp" / "trip-ui.js"), json.dumps(minutes)],
+            capture_output=True, text=True, check=True,
+        )
+        js_outputs = json.loads(res.stdout)
+        for m, js_out in zip(minutes, js_outputs):
+            with self.subTest(minutes=m):
+                self.assertEqual(format_duration(m / 60), js_out)
 
 
 if __name__ == "__main__":

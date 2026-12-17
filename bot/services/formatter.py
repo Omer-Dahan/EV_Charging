@@ -124,13 +124,12 @@ def _relaxation_note(relaxation: Optional[dict], min_power_kw: Optional[float]) 
 
 
 def format_duration(hours: float) -> str:
-    """שעות עשרוניות -> "3 שע׳ 36 דק׳" (מעוגל לדקה, בלי 60 דקות)."""
-    h = int(hours)
-    m = round((hours - h) * 60)
-    if m == 60:
-        h += 1
-        m = 0
-    return f"{h} שע׳ {m} דק׳"
+    """שעות עשרוניות -> '45 דק׳' / '1 שע׳' / '1 שע׳ 35 דק׳' (תואם ל-WebApp)."""
+    total_minutes = round(hours * 60)
+    h, m = divmod(max(0, total_minutes), 60)
+    if h <= 0:
+        return f"{m} דק׳"
+    return f"{h} שע׳ {m} דק׳" if m else f"{h} שע׳"
 
 
 def format_trip_plan(plan: dict, origin_name: str, dest_name: str) -> str:
