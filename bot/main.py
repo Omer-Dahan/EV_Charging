@@ -17,11 +17,42 @@ from bot.services.bot_health import setup_error_tracker
 from bot.storage.users_db import cleanup_old_trip_plans, init_users_db
 
 
+def drop_stale_wal_sidecars(db_path: str) -> list[str]:
+    """Remove -wal/-shm sidecars older than the main DB file (e.g. after `git pull`)."""
+    if not os.path.exists(db_path):
+        return []
+    db_mtime_ns = os.stat(db_path).st_mtime_ns
+    removed: list[str] = []
+    for suffix in ("-wal", "-shm"):
+        sidecar = f"{db_path}{suffix}"
+        if not os.path.exists(sidecar):
+            continue
+        if os.stat(sidecar).st_mtime_ns < db_mtime_ns:
+            try:
+                os.remove(sidecar)
+                removed.append(sidecar)
+            except FileNotFoundError:
+                pass
+    if removed:
+        logging.warning(
+            "Removed stale WAL sidecar(s) older than %s: %s",
+            db_path,
+            ", ".join(os.path.basename(p) for p in removed),
+        )
+    return removed
+
+
 async def main():
     logging.basicConfig(level=logging.DEBUG if settings.debug else logging.INFO)
 
     # 1. Setup error tracking for health diagnostics
     setup_error_tracker()
+
+    # 1a. Drop stale -wal/-shm sidecars before opening the station DB (e.g. after git pull).
+    try:
+        drop_stale_wal_sidecars(settings.db_path)
+    except Exception:
+        logging.exception("Failed to clean up stale WAL sidecars")
 
     # 1b. A git pull replaces the station DB: bring back stations added through the bot.
     try:
