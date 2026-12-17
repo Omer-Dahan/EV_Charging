@@ -2,7 +2,7 @@ import collections
 import logging
 import math
 import time
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional
 
 from telethon import TelegramClient, events
 
