@@ -64,25 +64,39 @@ def station_matches_connector(connectors_raw, connector_filter: str) -> bool:
     return any(c.get("standard") == connector_filter for c in connectors)
 
 
+SPEED_SLOW_MAX_KW = 22.0
+SPEED_FAST_MIN_KW = 50.0
+SPEED_ULTRA_MIN_KW = 150.0
+
+# (min_kw, max_kw, max_inclusive); power <= 0 (לא ידוע) לא מתאים לאף קטגוריית מהירות.
+SPEED_TIERS: dict[str, tuple[float, Optional[float], bool]] = {
+    "SLOW": (0.0, SPEED_SLOW_MAX_KW, True),
+    "FAST": (SPEED_FAST_MIN_KW, SPEED_ULTRA_MIN_KW, False),
+    "ULTRA": (SPEED_ULTRA_MIN_KW, None, False),
+}
+
+
 def station_matches_speed(connectors_raw, speed_filter: str) -> bool:
     """
-    SLOW: max_power <= 22 (AC)
+    SLOW: 0 < max_power <= 22 (AC)
     FAST: 50 <= max_power < 150
     ULTRA: max_power >= 150
-    ALL: הכל
+    ALL: הכל (כולל עמדות ללא נתון הספק)
     """
-    if speed_filter == "ALL":
+    if not speed_filter or speed_filter == "ALL":
+        return True
+    tier = SPEED_TIERS.get(speed_filter)
+    if tier is None:
         return True
     max_power = get_station_max_power(connectors_raw)
-    if max_power == 0.0:
+    if max_power <= 0.0:
+        return False
+    min_kw, max_kw, max_inclusive = tier
+    if max_power < min_kw:
+        return False
+    if max_kw is None:
         return True
-    if speed_filter == "SLOW":
-        return max_power <= 22.0
-    elif speed_filter == "FAST":
-        return 50.0 <= max_power < 150.0
-    elif speed_filter == "ULTRA":
-        return max_power >= 150.0
-    return True
+    return max_power <= max_kw if max_inclusive else max_power < max_kw
 
 
 def is_in_israel(lat: float, lng: float) -> bool:

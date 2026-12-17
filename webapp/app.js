@@ -283,12 +283,7 @@
 
   function passesFilters(s, query, speed, provider) {
     if (provider !== "ALL" && s.p !== provider) return false;
-    if (speed !== "ALL") {
-      var mp = s.mp || 0;
-      if (speed === "SLOW" && !(mp <= 22)) return false;
-      if (speed === "FAST" && !(mp >= 50 && mp < 150)) return false;
-      if (speed === "ULTRA" && !(mp >= 150)) return false;
-    }
+    if (!window.TripLogic.matchesSpeed(s.mp, speed)) return false;
     if (query) {
       var hay = ((s.n || "") + " " + (s.c || "") + " " + (s.a || "")).toLowerCase();
       if (hay.indexOf(query) === -1) return false;

@@ -207,8 +207,27 @@
     return result;
   }
 
+  var SPEED_TIERS = {
+    SLOW: { min: 0, max: 22, maxInclusive: true },
+    FAST: { min: 50, max: 150, maxInclusive: false },
+    ULTRA: { min: 150, max: null, maxInclusive: false },
+  };
+
+  function matchesSpeed(maxPower, speed) {
+    if (!speed || speed === "ALL") return true;
+    var tier = SPEED_TIERS[speed];
+    if (!tier) return true;
+    var mp = maxPower || 0;
+    if (mp <= 0) return false;
+    if (mp < tier.min) return false;
+    if (tier.max === null) return true;
+    return tier.maxInclusive ? mp <= tier.max : mp < tier.max;
+  }
+
   var TripLogic = {
     haversineKm: haversineKm,
+    SPEED_TIERS: SPEED_TIERS,
+    matchesSpeed: matchesSpeed,
     routeCumulativeDistances: routeCumulativeDistances,
     pointToSegmentKm: pointToSegmentKm,
     buildStationGrid: buildStationGrid,
