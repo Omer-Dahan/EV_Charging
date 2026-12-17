@@ -270,8 +270,9 @@ def _find_nearby_sync(
         "lon_min": lon_min, "lon_max": lon_max,
         "max_price": max_price,
     }
+    # WAL mode is set once when the DB is built/exported (webapp/export_stations.py);
+    # the read path issues no mode-changing pragmas.
     with closing(sqlite3.connect(db_path)) as conn:
-        conn.execute("PRAGMA journal_mode=WAL")
         conn.row_factory = sqlite3.Row
         rows = conn.execute(query, params).fetchall()
         rejected = feed_rules.rejected_ids(conn)

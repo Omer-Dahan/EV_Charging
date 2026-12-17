@@ -54,6 +54,21 @@ class IdentityFlagTests(unittest.TestCase):
         out = export_rows([r(1, "Some Mall Parking", "cello", gov=1, approx=1)])
         self.assertEqual((out[1]["g"], out[1]["approx"], "u" in out[1]), (1, 1, False))
 
+    def test_export_sets_wal_journal_mode(self):
+        with tempfile.TemporaryDirectory() as d:
+            db, out = Path(d) / "t.db", Path(d) / "o.json"
+            conn = sqlite3.connect(db)
+            conn.execute("CREATE TABLE locations (id INTEGER PRIMARY KEY, name, address, city, lat, lng, "
+                         "provider_id, provider_name, max_per_kwh, connectors, is_gov_official, approx, sources)")
+            conn.execute("INSERT INTO locations VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", r(1, "Some Mall Parking", "cello"))
+            conn.commit()
+            conn.close()
+            export_stations.export(db, out)
+            conn = sqlite3.connect(db)
+            mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
+            conn.close()
+            self.assertEqual(mode.lower(), "wal")
+
 
 if __name__ == "__main__":
     unittest.main()
