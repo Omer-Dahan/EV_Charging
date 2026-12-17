@@ -53,6 +53,5 @@ def is_admin(user_id: Optional[int]) -> bool:
     return user_id in admin_ids
 
 
-# TODO: להחליף בכתובת ה-GitHub Pages הסופית לאחר פרסום הריפו (Settings > Pages > main /webapp).
-# עד אז זהו placeholder בלבד וכפתור המפה לא יעבוד בפועל.
+# כתובת המפה האינטראקטיבית (GitHub Pages) שנפתחת מכפתורי ה-WebApp בבוט.
 WEBAPP_URL = "https://omer-dahan.github.io/EV_Charging/webapp/index.html"
