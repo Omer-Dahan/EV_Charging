@@ -1,9 +1,9 @@
 import asyncio
 import collections
-from datetime import datetime, timezone
+from datetime import datetime
 import logging
 import os
-from typing import Optional, Dict, Any
+from typing import Dict, Any
 from urllib.parse import quote
 
 import requests
