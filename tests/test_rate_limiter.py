@@ -7,7 +7,6 @@ from telethon import events
 from bot.services.rate_limiter import (
     RateLimiter,
     RateLimitResult,
-    check_rate_limit,
     register_handlers as register_rate_limit_handlers,
 )
 
