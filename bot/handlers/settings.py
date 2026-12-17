@@ -19,7 +19,7 @@ from bot.keyboards.inline import (
     trip_range_keyboard,
     trip_settings_main_keyboard,
 )
-from bot.services.formatter import CONNECTOR_DISPLAY
+from bot.services.formatter import CONNECTOR_DISPLAY, SPEED_DISPLAY
 from bot.services.station_search import get_distinct_providers
 from bot.states import get_session
 from bot.services.trip_planner import (
@@ -31,13 +31,6 @@ from bot.services.trip_planner import (
 from bot.storage.users_db import DEFAULT_MAP_FORMAT, get_user_settings, upsert_user
 
 logger = logging.getLogger(__name__)
-
-SPEED_DISPLAY = {
-    "ALL": "הכל (ללא סינון)",
-    "SLOW": "🐢 רגילה (עד 22kW)",
-    "FAST": "⚡ מהירה (50–150kW)",
-    "ULTRA": "🚀 אולטרה-מהירה (150kW+)",
-}
 
 PRICE_DISPLAY = {
     None: "ללא הגבלה",

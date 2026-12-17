@@ -2,6 +2,9 @@ from typing import Optional
 
 from bot.services.station_search import (
     CONNECTOR_NAMES,
+    SPEED_FAST_MIN_KW,
+    SPEED_SLOW_MAX_KW,
+    SPEED_ULTRA_MIN_KW,
     get_station_max_power,
     parse_connectors,
 )
@@ -13,6 +16,13 @@ CONNECTOR_DISPLAY = {
     "TYPE2": f"🔌 {CONNECTOR_NAMES['TYPE2']}",
     "CHADEMO": f"🇯🇵 {CONNECTOR_NAMES['CHADEMO']}",
     "OTHER": "🔌 אחר",
+}
+
+SPEED_DISPLAY = {
+    "ALL": "הכל (ללא סינון)",
+    "SLOW": f"🐢 רגילה (עד {int(SPEED_SLOW_MAX_KW)}kW)",
+    "FAST": f"⚡ מהירה ({int(SPEED_FAST_MIN_KW)}–{int(SPEED_ULTRA_MIN_KW)}kW)",
+    "ULTRA": f"🚀 אולטרה-מהירה ({int(SPEED_ULTRA_MIN_KW)}kW+)",
 }
 
 

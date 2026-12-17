@@ -5,7 +5,7 @@ from telethon.tl.custom import Button
 from telethon.tl.types import KeyboardButtonWebView
 
 from bot.config import WEBAPP_URL
-from bot.services.formatter import CONNECTOR_DISPLAY
+from bot.services.formatter import CONNECTOR_DISPLAY, SPEED_DISPLAY
 
 
 def webapp_map_url(lat: float = None, lng: float = None) -> str:
@@ -412,10 +412,10 @@ def speed_keyboard(current: str) -> list:
         return f"✅ {label}" if current == val else label
 
     return [
-        [Button.inline(mark("SLOW", "🐢 רגילה (עד 22kW)"), data=b"filter:speed:SLOW")],
-        [Button.inline(mark("FAST", "⚡ מהירה (50–150kW)"), data=b"filter:speed:FAST")],
-        [Button.inline(mark("ULTRA", "🚀 אולטרה-מהירה (150kW+)"), data=b"filter:speed:ULTRA")],
-        [Button.inline(mark("ALL", "הכל (ללא סינון)"), data=b"filter:speed:ALL")],
+        [Button.inline(mark("SLOW", SPEED_DISPLAY["SLOW"]), data=b"filter:speed:SLOW")],
+        [Button.inline(mark("FAST", SPEED_DISPLAY["FAST"]), data=b"filter:speed:FAST")],
+        [Button.inline(mark("ULTRA", SPEED_DISPLAY["ULTRA"]), data=b"filter:speed:ULTRA")],
+        [Button.inline(mark("ALL", SPEED_DISPLAY["ALL"]), data=b"filter:speed:ALL")],
         [Button.inline("↩️ חזרה", data=b"settings:main")],
     ]
 
