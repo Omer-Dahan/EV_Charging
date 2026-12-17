@@ -1,9 +1,10 @@
 import asyncio
+from dataclasses import dataclass, field
 import html
 import logging
 import os
 import re
-from typing import Optional
+from typing import Awaitable, Callable, Literal, Optional
 
 from telethon import TelegramClient, events
 from telethon.tl.custom import Button
@@ -263,6 +264,51 @@ async def execute_search(
         await event.respond(ERROR_GENERIC)
 
 
+@dataclass(frozen=True)
+class FreeTextResolution:
+    """תוצאת פענוח טקסט חופשי למיקום (קואורדינטות -> פסיק -> גיאוקודינג)."""
+
+    status: Literal["resolved", "missing_city", "no_results", "multiple"]
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    name: Optional[str] = None
+    candidates: list[dict] = field(default_factory=list)
+
+
+async def resolve_free_text_location(
+    raw_text: str,
+    *,
+    geocode_fn: Callable[[str], Awaitable[list[dict]]] = geocode,
+    on_geocoding: Optional[Callable[[], Awaitable[None]]] = None,
+) -> FreeTextResolution:
+    """מפענח טקסט חופשי לפי סדר קבוע: קואורדינטות, כלל הפסיק, גיאוקודינג (0 / 1 / רבים)."""
+    coords = parse_coordinates(raw_text)
+    if coords is not None:
+        lat, lng = coords
+        return FreeTextResolution("resolved", lat=lat, lng=lng, name=f"{lat:.4f}, {lng:.4f}")
+
+    if "," not in raw_text:
+        return FreeTextResolution("missing_city")
+
+    if on_geocoding is not None:
+        await on_geocoding()
+
+    candidates = await geocode_fn(raw_text)
+    if not candidates:
+        return FreeTextResolution("no_results")
+
+    if len(candidates) == 1:
+        chosen = candidates[0]
+        return FreeTextResolution(
+            "resolved",
+            lat=chosen["lat"],
+            lng=chosen["lng"],
+            name=chosen["name"],
+        )
+
+    return FreeTextResolution("multiple", candidates=list(candidates))
+
+
 def _is_text_search(e: events.NewMessage.Event) -> bool:
     chat_id = e.chat_id
     if chat_id is not None:
@@ -318,77 +364,58 @@ def register_handlers(client: TelegramClient) -> None:
         await _track_user(event, chat_id)
         raw_text = event.text.strip()
 
-        # 1. בדיקה אם נשלחו קואורדינטות ישירות או לינק מפות
-        coords = parse_coordinates(raw_text)
-        if coords is not None:
-            lat, lng = coords
-            session = get_session(chat_id)
-            session.location_name = f"{lat:.4f}, {lng:.4f}"
-            await execute_search(event, chat_id, lat, lng, location_name=session.location_name)
-            return
-
-        # 2. טקסט ללא פסיק — בקשה להוסיף עיר (גיאוקודינג לא אמין בלי יישוב)
-        if "," not in raw_text:
-            await event.respond(
-                MISSING_CITY_MESSAGE,
-                buttons=welcome_keyboard(is_private=event.is_private),
-                parse_mode="html",
-            )
-            return
-
-        # 3. חיפוש טקסטואלי חופשי באמצעות גיאוקודינג
         searching_msg = None
-        try:
+
+        async def _send_searching() -> None:
+            nonlocal searching_msg
             searching_msg = await event.respond(
                 SEARCHING_LOCATION_MESSAGE.format(query=html.escape(raw_text)),
                 buttons=Button.clear(),
                 parse_mode="html",
             )
 
-            candidates = await geocode(raw_text)
-
-            if not candidates:
+        async def _clear_searching() -> None:
+            nonlocal searching_msg
+            if searching_msg is not None:
                 try:
                     await searching_msg.delete()
                 except Exception:
                     pass
+                searching_msg = None
+
+        try:
+            res = await resolve_free_text_location(
+                raw_text, geocode_fn=geocode, on_geocoding=_send_searching
+            )
+            await _clear_searching()
+
+            if res.status == "resolved":
+                session = get_session(chat_id)
+                session.location_name = res.name
+                await execute_search(event, chat_id, res.lat, res.lng, location_name=res.name)
+            elif res.status == "missing_city":
+                await event.respond(
+                    MISSING_CITY_MESSAGE,
+                    buttons=welcome_keyboard(is_private=event.is_private),
+                    parse_mode="html",
+                )
+            elif res.status == "no_results":
                 await event.respond(
                     NO_GEOCODE_RESULTS.format(query=html.escape(raw_text)),
                     buttons=welcome_keyboard(is_private=event.is_private),
                     parse_mode="html",
                 )
-                return
-
-            if len(candidates) == 1:
-                try:
-                    await searching_msg.delete()
-                except Exception:
-                    pass
-                chosen = candidates[0]
-                await execute_search(
-                    event, chat_id, chosen["lat"], chosen["lng"], location_name=chosen["name"]
+            else:
+                session = get_session(chat_id)
+                session.geocode_candidates = res.candidates
+                await event.respond(
+                    GEOCODE_CHOICE_MESSAGE.format(query=html.escape(raw_text)),
+                    buttons=geocode_selection_keyboard(res.candidates),
+                    parse_mode="html",
                 )
-                return
-
-            # מספר תוצאות — הצגת תפריט בחירה
-            try:
-                await searching_msg.delete()
-            except Exception:
-                pass
-            session = get_session(chat_id)
-            session.geocode_candidates = candidates
-            await event.respond(
-                GEOCODE_CHOICE_MESSAGE.format(query=html.escape(raw_text)),
-                buttons=geocode_selection_keyboard(candidates),
-                parse_mode="html",
-            )
         except Exception:
             logger.exception("error handling text query for chat_id=%s query=%r", chat_id, raw_text)
-            if searching_msg:
-                try:
-                    await searching_msg.delete()
-                except Exception:
-                    pass
+            await _clear_searching()
             await event.respond(ERROR_GENERIC)
 
     @client.on(events.CallbackQuery(pattern=rb"^geo:"))

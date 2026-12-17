@@ -10,10 +10,10 @@ from telethon.tl.custom import Button
 from bot.config import settings
 from bot.handlers import trip_screens as screens
 from bot.handlers.common import is_cancel, reset_trip_state
-from bot.handlers.location import ERROR_GENERIC, LOCATION_PROMPT_MESSAGE
+from bot.handlers.location import ERROR_GENERIC, LOCATION_PROMPT_MESSAGE, resolve_free_text_location
 from bot.keyboards.inline import trip_map_keyboard, welcome_keyboard
 from bot.keyboards.reply import location_request_keyboard
-from bot.services.geocoder import geocode, parse_coordinates
+from bot.services.geocoder import geocode
 from bot.services.map_renderer import render_trip_map
 from bot.services.station_search import is_in_israel
 from bot.services.trip_planner import (
@@ -233,29 +233,17 @@ async def _handle_free_text_location(event, raw_text: str, on_resolved) -> None:
     """פענוח טקסט חופשי (יעד או מוצא) לקואורדינטות, כולל בחירה בין כמה תוצאות."""
     chat_id = event.chat_id
     session = get_session(chat_id)
+    res = await resolve_free_text_location(raw_text, geocode_fn=geocode)
 
-    coords = parse_coordinates(raw_text)
-    if coords is not None:
-        lat, lng = coords
-        await on_resolved(event, chat_id, lat, lng, f"{lat:.4f}, {lng:.4f}")
-        return
-
-    if "," not in raw_text:
+    if res.status == "resolved":
+        await on_resolved(event, chat_id, res.lat, res.lng, res.name)
+    elif res.status == "missing_city":
         await _show_trip_step(event, chat_id, session, *screens.render_missing_city())
-        return
-
-    candidates = await geocode(raw_text)
-    if not candidates:
+    elif res.status == "no_results":
         await _show_trip_step(event, chat_id, session, *screens.render_no_geocode_results(raw_text))
-        return
-
-    if len(candidates) == 1:
-        chosen = candidates[0]
-        await on_resolved(event, chat_id, chosen["lat"], chosen["lng"], chosen["name"])
-        return
-
-    session.trip_geocode_candidates = candidates
-    await _show_trip_step(event, chat_id, session, *screens.render_geocode_choice(raw_text, candidates))
+    else:
+        session.trip_geocode_candidates = res.candidates
+        await _show_trip_step(event, chat_id, session, *screens.render_geocode_choice(raw_text, res.candidates))
 
 
 def _parse_battery_percent(raw: str) -> Optional[float]:
