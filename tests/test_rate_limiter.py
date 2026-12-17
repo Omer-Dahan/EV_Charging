@@ -301,6 +301,46 @@ class TestRateLimiterHandlers(unittest.IsolatedAsyncioTestCase):
                 await self.message_handler(event)
             event.respond.assert_not_called()
 
+    async def test_daily_limit_message_reflects_configured_limit(self):
+        custom_limit = 7
+        custom_limiter = RateLimiter(
+            window_seconds=60,
+            max_per_window=100,
+            daily_limit=custom_limit,
+            cleanup_interval=300,
+            max_idle_seconds=3600,
+            warn_cooldown=60,
+        )
+        client = MagicMock()
+        handlers = []
+
+        def mock_on(event_builder):
+            def decorator(f):
+                handlers.append((event_builder, f))
+                return f
+            return decorator
+
+        client.on = mock_on
+        register_rate_limit_handlers(client, limiter=custom_limiter)
+        msg_handler = handlers[0][1]
+
+        event = AsyncMock()
+        event.out = False
+        event.sender_id = 4444
+        event.chat_id = 4444
+
+        with patch("bot.services.rate_limiter.is_admin", return_value=False):
+            for _ in range(custom_limit):
+                await msg_handler(event)
+
+            with self.assertRaises(events.StopPropagation):
+                await msg_handler(event)
+
+            event.respond.assert_called_once()
+            sent_text = event.respond.call_args[0][0]
+            self.assertIn(f"ל-{custom_limit} הודעות ביום", sent_text)
+            self.assertNotIn("200", sent_text)
+
 
 if __name__ == "__main__":
     unittest.main()
