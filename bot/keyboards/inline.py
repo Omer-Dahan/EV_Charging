@@ -169,8 +169,8 @@ def no_results_keyboard(current_radius: int) -> list:
     return rows
 
 
-def geocode_selection_keyboard(candidates: list[dict]) -> list:
-    """מקלדת בחירה כאשר נמצאו מספר תוצאות עבור חיפוש כתובת טקסטואלי."""
+def _geocode_selection_keyboard(candidates: list[dict], prefix: str, cancel_data: bytes) -> list:
+    """מקלדת בחירה כאשר נמצאו מספר תוצאות בגיאוקודינג."""
     rows = []
     for i, item in enumerate(candidates):
         lat = item["lat"]
@@ -180,26 +180,20 @@ def geocode_selection_keyboard(candidates: list[dict]) -> list:
         if len(btn_text) > 42:
             btn_text = btn_text[:39] + "..."
         # קידוד אינדקס וקואורדינטות ב-callback data (עד 64 בתים בטלגרם)
-        data = f"geo:{i}:{lat:.5f}:{lng:.5f}".encode("utf-8")
+        data = f"{prefix}:{i}:{lat:.5f}:{lng:.5f}".encode("utf-8")
         rows.append([Button.inline(btn_text, data=data)])
-    rows.append([Button.inline("❌ ביטול", data=b"nav:new_search")])
+    rows.append([Button.inline("❌ ביטול", data=cancel_data)])
     return rows
+
+
+def geocode_selection_keyboard(candidates: list[dict]) -> list:
+    """מקלדת בחירה כאשר נמצאו מספר תוצאות עבור חיפוש כתובת טקסטואלי."""
+    return _geocode_selection_keyboard(candidates, "geo", b"nav:new_search")
 
 
 def trip_geocode_selection_keyboard(candidates: list[dict]) -> list:
     """מקלדת בחירה כאשר נמצאו מספר תוצאות עבור יעד/מוצא במצב נסיעה (Trip Mode)."""
-    rows = []
-    for i, item in enumerate(candidates):
-        lat = item["lat"]
-        lng = item["lng"]
-        name = item["name"]
-        btn_text = f"📍 {name}"
-        if len(btn_text) > 42:
-            btn_text = btn_text[:39] + "..."
-        data = f"tripgeo:{i}:{lat:.5f}:{lng:.5f}".encode("utf-8")
-        rows.append([Button.inline(btn_text, data=data)])
-    rows.append([Button.inline("❌ ביטול", data=b"trip:cancel")])
-    return rows
+    return _geocode_selection_keyboard(candidates, "tripgeo", b"trip:cancel")
 
 
 def trip_myplans_keyboard(plans: list[dict]) -> list:
@@ -350,7 +344,7 @@ def trip_power_keyboard(current: Optional[float]) -> list:
     ]
 
 
-def trip_price_keyboard(current) -> list:
+def _price_keyboard(current, prefix: str, back_data: bytes) -> list:
     def mark(val, label: str) -> str:
         return f"✅ {label}" if current == val else label
 
@@ -359,17 +353,21 @@ def trip_price_keyboard(current) -> list:
 
     return [
         [
-            Button.inline(label(None), data=b"filter:tripprice:NONE"),
-            Button.inline(label(1.5), data=b"filter:tripprice:1.5"),
+            Button.inline(label(None), data=f"{prefix}:NONE".encode("utf-8")),
+            Button.inline(label(1.5), data=f"{prefix}:1.5".encode("utf-8")),
         ],
         [
-            Button.inline(label(2.0), data=b"filter:tripprice:2.0"),
-            Button.inline(label(2.5), data=b"filter:tripprice:2.5"),
+            Button.inline(label(2.0), data=f"{prefix}:2.0".encode("utf-8")),
+            Button.inline(label(2.5), data=f"{prefix}:2.5".encode("utf-8")),
         ],
         [
-            Button.inline("↩️ חזרה", data=b"settings:trip"),
+            Button.inline("↩️ חזרה", data=back_data),
         ],
     ]
+
+
+def trip_price_keyboard(current) -> list:
+    return _price_keyboard(current, "filter:tripprice", b"settings:trip")
 
 
 def trip_providers_keyboard(all_providers: list[str], selected: list[str]) -> list:
@@ -441,25 +439,7 @@ def range_keyboard(current: int) -> list:
 
 
 def price_keyboard(current) -> list:
-    def mark(val, label: str) -> str:
-        return f"✅ {label}" if current == val else label
-
-    def label(val) -> str:
-        return mark(val, format_price(val, none_text="ללא הגבלה", short=True))
-
-    return [
-        [
-            Button.inline(label(None), data=b"filter:price:NONE"),
-            Button.inline(label(1.5), data=b"filter:price:1.5"),
-        ],
-        [
-            Button.inline(label(2.0), data=b"filter:price:2.0"),
-            Button.inline(label(2.5), data=b"filter:price:2.5"),
-        ],
-        [
-            Button.inline("↩️ חזרה", data=b"settings:main"),
-        ],
-    ]
+    return _price_keyboard(current, "filter:price", b"settings:main")
 
 
 def map_format_keyboard(current: str) -> list:

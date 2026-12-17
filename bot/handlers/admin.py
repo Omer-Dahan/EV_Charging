@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "data"))
 import manual_stations  # noqa: E402
 
 from bot.config import settings, is_admin, WEBAPP_URL
+from bot.keyboards.reply import location_request_keyboard
 from bot.services.formatter import _connectors_block
 from bot.services.geocoder import parse_coordinates
 from bot.services.station_search import is_in_israel
@@ -60,10 +61,7 @@ def admin_wizard_cancel_keyboard() -> list[list[Button]]:
 
 def admin_location_keyboard() -> list[list[Button]]:
     """מקלדת reply לשיתוף מיקום GPS או ביטול."""
-    return [
-        [Button.request_location("📍 שתף מיקום GPS נוכחי", resize=True, single_use=True)],
-        [Button.text("❌ ביטול", resize=True, single_use=True)],
-    ]
+    return location_request_keyboard("📍 שתף מיקום GPS נוכחי")
 
 
 def admin_confirm_keyboard() -> list[list[Button]]:
