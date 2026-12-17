@@ -225,16 +225,6 @@
   var activeSpeed = "ALL";
   var activeProvider = "ALL";
 
-  function haversineKm(lat1, lon1, lat2, lon2) {
-    var R = 6371;
-    var dLat = (lat2 - lat1) * Math.PI / 180;
-    var dLon = (lon2 - lon1) * Math.PI / 180;
-    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-      Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-
   function connectorsText(cn) {
     if (!cn || !cn.length) return "לא צוין";
     return cn.map(function (c) {
@@ -334,7 +324,7 @@
     var sorted = matched.slice();
     if (hasUserLocation) {
       sorted.forEach(function (s) {
-        s._d = haversineKm(userLat, userLng, s.lat, s.lng);
+        s._d = window.TripLogic.haversineKm(userLat, userLng, s.lat, s.lng);
       });
       sorted.sort(function (a, b) { return a._d - b._d; });
     } else {
