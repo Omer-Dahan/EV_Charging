@@ -8,3 +8,14 @@ CANCEL_RE = re.compile(CANCEL_PATTERN)
 def is_cancel(text: str) -> bool:
     """מחזיר True אם ההודעה היא פקודת או כפתור ביטול."""
     return bool(CANCEL_RE.match(text))
+
+
+def reset_trip_state(session) -> None:
+    """מנקה את מצב הזרימה. מזהי ההודעות לא נוגעים כאן - הם מנוהלים במקום שבו
+    מחליטים אם לערוך את ההודעה הקיימת או לפתוח חדשה."""
+    session.trip_state = None
+    session.trip_destination = None
+    session.trip_origin = None
+    session.trip_geocode_candidates = []
+    session.trip_started_at = None
+    session.trip_busy = False

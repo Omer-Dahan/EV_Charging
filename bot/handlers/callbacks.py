@@ -3,6 +3,7 @@ import logging
 from telethon import TelegramClient, events
 from telethon.tl.custom import Button
 
+from bot.handlers.common import reset_trip_state
 from bot.handlers.location import (
     ERROR_GENERIC,
     LOCATION_PROMPT_MESSAGE,
@@ -76,9 +77,7 @@ def register_handlers(client: TelegramClient) -> None:
             elif action == "new_search":
                 # יציאה מזרימת נסיעה בדרך הזו חייבת לנקות את ה-state, אחרת כל חיפוש
                 # טקסטואלי ימשיך להיבלע בחזרה לתוך הזרימה.
-                session.trip_state = None
-                session.trip_destination = None
-                session.trip_origin = None
+                reset_trip_state(session)
                 await event.edit(LOCATION_PROMPT_MESSAGE, buttons=welcome_keyboard(is_private=event.is_private), parse_mode="html")
 
             elif action == "back_to_welcome":
