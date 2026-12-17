@@ -42,10 +42,19 @@ def _connectors_block(connectors_raw) -> str:
     return " | ".join(parts)
 
 
-def _price_block(max_per_kwh) -> str:
-    if max_per_kwh is not None:
-        return f'עד {max_per_kwh:.2f} ₪ לקוט"ש'
-    return "לא צוין"
+def format_price(
+    price: Optional[float],
+    *,
+    none_text: str = "לא צוין",
+    short: bool = False,
+    with_prefix: bool = True,
+) -> str:
+    """מעצב מחיר לקוט"ש בעברית."""
+    if price is None:
+        return none_text
+    prefix = "עד " if with_prefix else ""
+    suffix = "" if short else ' לקוט"ש'
+    return f"{prefix}{price:.2f} ₪{suffix}"
 
 
 def _gov_badge(is_gov_official) -> str:
@@ -69,7 +78,7 @@ def format_station_card(
     provider = station.get("provider_name") or "לא צוין"
 
     connectors_block = _connectors_block(station.get("connectors"))
-    price_block = _price_block(station.get("max_per_kwh"))
+    price_block = format_price(station.get("max_per_kwh"))
     gov_badge = _gov_badge(station.get("is_gov_official"))
 
     header = f'⚡ עמדה {idx}/{total} | רדיוס {radius_km} ק"מ'
@@ -171,7 +180,7 @@ def format_trip_plan(plan: dict, origin_name: str, dest_name: str) -> str:
             max_power = station.get("max_power")
             if max_power is None:
                 max_power = get_station_max_power(station.get("connectors"))
-            price_block = _price_block(station.get("max_per_kwh"))
+            price_block = format_price(station.get("max_per_kwh"))
             lines.append(f'🔌 <b>עצירה {idx}</b> — אחרי כ-{dist:.0f} ק"מ:')
             lines.append(f"🏢 {name} ({provider}, {max_power:.0f}kW)")
             arrival = stop.get("battery_arrival_percent")

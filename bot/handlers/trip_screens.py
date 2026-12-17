@@ -10,7 +10,7 @@ from typing import Optional
 from telethon.tl.custom import Button
 
 from bot.keyboards.inline import nav_urls, trip_geocode_selection_keyboard, trip_myplans_keyboard
-from bot.services.formatter import format_duration, format_trip_plan
+from bot.services.formatter import format_duration, format_price, format_trip_plan
 from bot.services.station_search import get_station_max_power
 
 # אחוזי הסוללה שמוצעים כגריד כפתורים. ההקלדה נשארה אפשרית כקיצור, אבל היא כבר
@@ -207,7 +207,7 @@ def _stop_lines(plan: dict) -> list[str]:
         details = [provider, f"{power:.0f}kW"]
         price = station.get("max_per_kwh")
         if price is not None:
-            details.append(f'{price:.2f} ₪ לקוט"ש')
+            details.append(format_price(price, with_prefix=False))
         lines.append(
             f'{stop_label(idx)} <b>{html.escape(name)}</b> — אחרי {stop["distance_from_origin_km"]:.0f} ק"מ'
         )
