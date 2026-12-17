@@ -1437,7 +1437,6 @@ button:active { transform: scale(0.97); }
 
 #trip-status.hidden { display: none; }
 #trip-status[data-state="error"] { background: var(--danger-bg); color: var(--danger-fg); }
-#trip-status[data-state="warning"] { background: var(--warn-bg); color: var(--warn-fg); }
 
 /* summary */
 
