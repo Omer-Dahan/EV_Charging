@@ -14,6 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = REPO_ROOT / "data" / "ev_stations.db"
 OUT_PATH = Path(__file__).resolve().parent / "stations.json"
 
+sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "data"))
 import coordinate_guards  # noqa: E402
 import identity_flag  # noqa: E402
@@ -21,26 +22,16 @@ import junk_rows  # noqa: E402
 import manual_stations  # noqa: E402
 import provider_names  # noqa: E402
 import unlocated_stations  # noqa: E402
-
-CONNECTOR_SHORT = {
-    "CCS2_COMBO": "CCS2",
-    "TYPE2": "Type2",
-    "CHADEMO": "CHAdeMO",
-}
+from bot.services.station_search import CONNECTOR_NAMES, parse_connectors  # noqa: E402
 
 
 def short_connectors(connectors_raw: str) -> list[dict]:
-    try:
-        connectors = json.loads(connectors_raw or "[]")
-    except (json.JSONDecodeError, TypeError):
-        connectors = []
+    connectors = parse_connectors(connectors_raw)
 
     best_power: dict[str, float] = {}
     for c in connectors:
-        if not isinstance(c, dict):
-            continue
         standard = c.get("standard", "OTHER")
-        label = CONNECTOR_SHORT.get(standard, "Other")
+        label = CONNECTOR_NAMES.get(standard, "Other")
         power = c.get("maxPower") or 0
         try:
             power = float(power)

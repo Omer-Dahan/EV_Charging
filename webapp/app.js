@@ -214,8 +214,8 @@
   });
 
   var CONNECTOR_LABEL = {
-    CCS2: "CCS2 (DC)",
-    Type2: "Type 2 (AC)",
+    CCS2: "CCS2",
+    Type2: "Type2",
     CHAdeMO: "CHAdeMO",
     Other: "אחר",
   };
