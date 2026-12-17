@@ -2,6 +2,7 @@ import sqlite3
 import math
 import json
 import asyncio
+from contextlib import closing
 from pathlib import Path
 import sys
 from typing import Optional, Tuple, Union
@@ -269,7 +270,7 @@ def _find_nearby_sync(
         "lon_min": lon_min, "lon_max": lon_max,
         "max_price": max_price,
     }
-    with sqlite3.connect(db_path) as conn:
+    with closing(sqlite3.connect(db_path)) as conn:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.row_factory = sqlite3.Row
         rows = conn.execute(query, params).fetchall()
@@ -298,7 +299,7 @@ def _find_nearby_sync(
 
 
 def _get_distinct_providers_sync(db_path: str) -> list[str]:
-    with sqlite3.connect(db_path) as conn:
+    with closing(sqlite3.connect(db_path)) as conn:
         rows = conn.execute(
             "SELECT DISTINCT provider_name FROM locations "
             "WHERE provider_name IS NOT NULL AND provider_name != '' "
