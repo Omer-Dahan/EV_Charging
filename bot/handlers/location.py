@@ -164,7 +164,7 @@ async def send_map_image(
             else:
                 map_format = DEFAULT_MAP_FORMAT
         if map_format == "interactive":
-            # אין מה לרנדר: המשתמש מקבל קישור למפה החיה (ראה send_interactive_map).
+            # Protects direct callers (incl. map_format=None) and tests; execute_search routes interactive separately.
             return
         map_path = await render_map(lat, lng, radius_km, results)
         if map_path is None:
