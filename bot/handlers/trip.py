@@ -9,6 +9,7 @@ from telethon.tl.custom import Button
 
 from bot.config import settings
 from bot.handlers import trip_screens as screens
+from bot.handlers.common import is_cancel
 from bot.handlers.location import ERROR_GENERIC, LOCATION_PROMPT_MESSAGE
 from bot.keyboards.inline import trip_map_keyboard, welcome_keyboard
 from bot.keyboards.reply import location_request_keyboard
@@ -434,7 +435,7 @@ def _is_trip_text(e: events.NewMessage.Event) -> bool:
     text = (e.text or "").strip()
     if not text or text.startswith("/"):
         return False
-    if text in ("❌ ביטול", "ביטול"):
+    if is_cancel(text):
         return False
     session = get_session(e.chat_id)
     if session.trip_state not in TRIP_TEXT_STATES:

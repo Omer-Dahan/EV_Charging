@@ -9,6 +9,7 @@ from telethon import TelegramClient, events
 from telethon.tl.custom import Button
 
 from bot.config import settings
+from bot.handlers.common import CANCEL_PATTERN, is_cancel
 from bot.keyboards.inline import (
     geocode_selection_keyboard,
     interactive_map_keyboard,
@@ -275,7 +276,7 @@ def _is_text_search(e: events.NewMessage.Event) -> bool:
     text = (e.text or "").strip()
     if not text or text.startswith("/"):
         return False
-    if re.match(r"^(?:❌\s*)?ביטול$", text):
+    if is_cancel(text):
         return False
     return True
 
@@ -429,7 +430,7 @@ def register_handlers(client: TelegramClient) -> None:
             logger.exception("error handling geo selection callback for chat_id=%s data=%r", chat_id, data)
             await event.answer(ERROR_GENERIC, alert=True)
 
-    @client.on(events.NewMessage(pattern=r"^(?:❌\s*)?ביטול$"))
+    @client.on(events.NewMessage(pattern=CANCEL_PATTERN))
     async def handle_cancel(event: events.NewMessage.Event) -> None:
         chat_id = event.chat_id
         session = get_session(chat_id)

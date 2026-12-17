@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "data"))
 import manual_stations  # noqa: E402
 
 from bot.config import settings, is_admin, WEBAPP_URL
+from bot.handlers.common import is_cancel
 from bot.keyboards.reply import location_request_keyboard
 from bot.services.formatter import _connectors_block
 from bot.services.geocoder import parse_coordinates
@@ -461,7 +462,7 @@ def register_handlers(client: TelegramClient) -> None:
         raw_text = (event.text or "").strip()
 
         # Handle cancel command or text
-        if raw_text.startswith("/cancel") or re.match(r"^(?:❌\s*)?ביטול$", raw_text):
+        if is_cancel(raw_text):
             reset_admin_wizard_state(chat_id)
             await event.respond("❌ <b>הוספת העמדה בוטלה.</b>", buttons=Button.clear(), parse_mode="html")
             return
