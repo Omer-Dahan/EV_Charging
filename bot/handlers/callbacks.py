@@ -1,9 +1,12 @@
 import logging
+from pathlib import Path
+from typing import Optional
 
 from telethon import TelegramClient, events
 from telethon.tl.custom import Button
 
-from bot.handlers.common import reset_trip_state
+from bot.config import settings
+from bot.handlers.common import SEARCH_COORDS_HINT, SEARCH_TEXT_HINT, reset_trip_state
 from bot.handlers.location import (
     ERROR_GENERIC,
     LOCATION_PROMPT_MESSAGE,
@@ -11,28 +14,35 @@ from bot.handlers.location import (
     perform_search,
     render_station_card,
 )
-from bot.handlers.start import WELCOME_MESSAGE
+from bot.handlers.start import get_welcome_message
 from bot.keyboards.inline import no_results_keyboard, welcome_keyboard
-from bot.services.station_search import sort_stations
+from bot.services.station_search import format_approx_site_count, sort_stations
 from bot.states import get_session
 
 logger = logging.getLogger(__name__)
 
-INFO_HOW_MESSAGE = (
-    "ℹ️ <b>איך הבוט עובד?</b>\n\n"
-    "📍 <b>דרכי חיפוש:</b>\n"
-    "• <b>טקסט:</b> שלח רחוב או שכונה ועיר מופרדים בפסיק (לדוגמה: <i>הרצל 7, חיפה</i>)\n"
-    "• <b>קואורדינטות:</b> שלח קואורדינטות GPS (לדוגמה: <code>32.0853, 34.7818</code>)\n"
-    "• <b>מיקום נוכחי:</b> שיתוף GPS ישיר מהמכשיר\n"
-    "• <b>מפה אינטראקטיבית:</b> כפתור <b>מפת עמדות</b> (בצד שמאל ליד שדה הכתיבה) פותח מפה חיה עם כל העמדות — אפשר לחפש, לסנן לפי מפעיל ומהירות, ולראות את כל האזור\n\n"
-    "🔒 <b>פרטיות:</b>\n"
-    "המיקום שלך משמש אך ורק לחיפוש העמדות הקרובות ברגע הבקשה, ולא נשמר בשום מאגר נתונים.\n\n"
-    "📊 <b>מאגר הנתונים ורמת העדכון:</b>\n"
-    "הבוט מאחד כ-3,500 אתרי טעינה ממספר מקורות: המאגר הלאומי של משרד האנרגיה (CelloCharge), data.gov.il ומקורות נוספים. "
-    "הסריקה מתבצעת מחדש מדי כמה חודשים באופן תקופתי — הנתונים מעודכנים, אך אינם מוצגים בזמן אמת (ללא סטטוס תפוס/פנוי חי).\n\n"
-    "💻 <b>קוד פתוח:</b>\n"
-    "הפרויקט הוא קוד פתוח ומפותח ב-Python 3.11 🐍"
-)
+
+def get_info_how_message(db_path: Optional[str] = None) -> str:
+    target = db_path if isinstance(db_path, (str, Path)) else settings.db_path
+    site_count = format_approx_site_count(target)
+    return (
+        "ℹ️ <b>איך הבוט עובד?</b>\n\n"
+        "📍 <b>דרכי חיפוש:</b>\n"
+        f"• <b>טקסט:</b> {SEARCH_TEXT_HINT}\n"
+        f"• <b>קואורדינטות:</b> {SEARCH_COORDS_HINT}\n"
+        "• <b>מיקום נוכחי:</b> שיתוף GPS ישיר מהמכשיר\n"
+        "• <b>מפה אינטראקטיבית:</b> כפתור <b>מפת עמדות</b> (בצד שמאל ליד שדה הכתיבה) פותח מפה חיה עם כל העמדות — אפשר לחפש, לסנן לפי מפעיל ומהירות, ולראות את כל האזור\n\n"
+        "🔒 <b>פרטיות:</b>\n"
+        "המיקום שלך משמש אך ורק לחיפוש העמדות הקרובות ברגע הבקשה, ולא נשמר בשום מאגר נתונים.\n\n"
+        "📊 <b>מאגר הנתונים ורמת העדכון:</b>\n"
+        f"הבוט מאחד {site_count} אתרי טעינה ממספר מקורות: המאגר הלאומי של משרד האנרגיה (CelloCharge), data.gov.il ומקורות נוספים. "
+        "הסריקה מתבצעת מחדש מדי כמה חודשים באופן תקופתי — הנתונים מעודכנים, אך אינם מוצגים בזמן אמת (ללא סטטוס תפוס/פנוי חי).\n\n"
+        "💻 <b>קוד פתוח:</b>\n"
+        "הפרויקט הוא קוד פתוח ומפותח ב-Python 3.11 🐍"
+    )
+
+
+INFO_HOW_MESSAGE = get_info_how_message()
 
 
 def register_handlers(client: TelegramClient) -> None:
@@ -81,7 +91,11 @@ def register_handlers(client: TelegramClient) -> None:
                 await event.edit(LOCATION_PROMPT_MESSAGE, buttons=welcome_keyboard(is_private=event.is_private), parse_mode="html")
 
             elif action == "back_to_welcome":
-                await event.edit(WELCOME_MESSAGE, buttons=welcome_keyboard(is_private=event.is_private), parse_mode="html")
+                await event.edit(
+                    get_welcome_message(settings.db_path),
+                    buttons=welcome_keyboard(is_private=event.is_private),
+                    parse_mode="html",
+                )
         except Exception:
             logger.exception("error handling nav callback for chat_id=%s", chat_id)
             await event.answer(ERROR_GENERIC, alert=True)
@@ -91,7 +105,7 @@ def register_handlers(client: TelegramClient) -> None:
         chat_id = event.chat_id
         try:
             await event.edit(
-                INFO_HOW_MESSAGE,
+                get_info_how_message(settings.db_path),
                 buttons=[[Button.inline("↩️ חזרה", data=b"nav:back_to_welcome")]],
                 parse_mode="html",
             )

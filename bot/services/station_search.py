@@ -1,14 +1,47 @@
-import sqlite3
-import math
 import json
-import asyncio
+import math
+import os
+import sqlite3
+import sys
 from contextlib import closing
 from pathlib import Path
-import sys
 from typing import Optional, Tuple, Union
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "data"))
+import asyncio  # noqa: E402
 import feed_rules  # noqa: E402
+
+
+_site_count_cache: dict[str, tuple[int, int]] = {}
+
+
+def count_located_stations(db_path: str) -> int:
+    """מחזיר את מספר אתרי הטעינה בעלי קואורדינטות במאגר, עם cache לפי mtime של הקובץ."""
+    if not isinstance(db_path, (str, Path)) or not os.path.exists(db_path):
+        return 0
+    abs_path = os.path.abspath(db_path)
+    mtime_ns = os.stat(abs_path).st_mtime_ns
+    cached = _site_count_cache.get(abs_path)
+    if cached is not None and cached[0] == mtime_ns:
+        return cached[1]
+    with closing(sqlite3.connect(abs_path)) as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) FROM locations WHERE lat IS NOT NULL AND lng IS NOT NULL"
+        ).fetchone()
+        count = int(row[0]) if row else 0
+    _site_count_cache[abs_path] = (mtime_ns, count)
+    return count
+
+
+def format_approx_site_count(db_path: str) -> str:
+    """מעצב את מספר האתרים מעוגל למאה הקרובה (למשל 'כ-3,600'), או 'אלפי' אם המאגר חסר."""
+    count = count_located_stations(db_path)
+    if count <= 0:
+        return "אלפי"
+    if count < 100:
+        return f"{count:,}"
+    rounded = ((count + 50) // 100) * 100
+    return f"כ-{rounded:,}"
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

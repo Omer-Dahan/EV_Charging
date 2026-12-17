@@ -10,7 +10,13 @@ from telethon import TelegramClient, events
 from telethon.tl.custom import Button
 
 from bot.config import settings
-from bot.handlers.common import CANCEL_PATTERN, is_cancel, reset_trip_state
+from bot.handlers.common import (
+    CANCEL_PATTERN,
+    SEARCH_COORDS_HINT,
+    SEARCH_TEXT_HINT,
+    is_cancel,
+    reset_trip_state,
+)
 from bot.keyboards.inline import (
     geocode_selection_keyboard,
     interactive_map_keyboard,
@@ -43,8 +49,8 @@ NO_RESULTS_MESSAGE = (
 NO_GEOCODE_RESULTS = (
     '❌ <b>לא מצאנו את המיקום "<i>{query}</i>"</b>\n\n'
     '💡 <b>טיפים לחיפוש:</b>\n'
-    '• כתבו רחוב או שכונה, ואז פסיק ועיר (למשל: <i>רוטשילד 1, תל אביב</i>, <i>ביאליק, חיפה</i>)\n'
-    '• שלח קואורדינטות GPS (למשל: <code>32.0853, 34.7818</code>)\n'
+    f'• {SEARCH_TEXT_HINT}\n'
+    f'• {SEARCH_COORDS_HINT}\n'
     '• שתף מיקום נוכחי באמצעות הכפתור למטה'
 )
 GEOCODE_CHOICE_MESSAGE = (
@@ -54,13 +60,12 @@ GEOCODE_CHOICE_MESSAGE = (
 LOCATION_PROMPT_MESSAGE = (
     "📍 <b>איך תרצה לחפש עמדות טעינה?</b>\n\n"
     "1️⃣ שתף מיקום נוכחי בכפתור למטה\n"
-    "2️⃣ שלח רחוב או שכונה ועיר מופרדים בפסיק (למשל: <i>הרצל 7, חיפה</i>)\n"
-    "3️⃣ שלח קואורדינטות (למשל: <code>32.0853, 34.7818</code>)"
+    f"2️⃣ {SEARCH_TEXT_HINT}\n"
+    f"3️⃣ {SEARCH_COORDS_HINT}"
 )
 MISSING_CITY_MESSAGE = (
-    '📍 כדי למצוא מיקום מדויק, כתבו רחוב או שכונה וגם עיר, מופרדים בפסיק.\n'
-    'לדוגמה: <i>הרצל 7, חיפה</i> או <i>ביאליק, תל אביב</i>\n\n'
-    'אפשר גם לשלוח קואורדינטות GPS (למשל: <code>32.0853, 34.7818</code>) או לשתף מיקום נוכחי.'
+    f"📍 כדי למצוא מיקום מדויק, {SEARCH_TEXT_HINT}.\n\n"
+    f"אפשר גם: {SEARCH_COORDS_HINT} או לשתף מיקום נוכחי."
 )
 ERROR_GENERIC = "❌ אירעה שגיאה. כדאי לנסות שוב בעוד מספר רגעים."
 ERROR_OUTSIDE_ISRAEL = "❌ המיקום שנשלח נמצא מחוץ לישראל. המאגר מכיל עמדות בארץ בלבד."
