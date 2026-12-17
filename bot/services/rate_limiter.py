@@ -258,19 +258,6 @@ default_rate_limiter = RateLimiter(
 )
 
 
-def check_rate_limit(
-    sender_id: Optional[int],
-    is_admin_override: Optional[bool] = None,
-    current_time: Optional[float] = None,
-) -> RateLimitResult:
-    """פונקציית בדיקה ראשית עבור sender_id."""
-    return default_rate_limiter.check(
-        sender_id=sender_id,
-        is_admin_override=is_admin_override,
-        current_time=current_time,
-    )
-
-
 def register_handlers(
     client: TelegramClient,
     limiter: Optional[RateLimiter] = None,
