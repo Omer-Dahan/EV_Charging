@@ -19,7 +19,7 @@ from bot.keyboards.inline import (
     trip_range_keyboard,
     trip_settings_main_keyboard,
 )
-from bot.services.formatter import CONNECTOR_DISPLAY, SPEED_DISPLAY
+from bot.services.formatter import CONNECTOR_DISPLAY, SPEED_DISPLAY, format_price
 from bot.services.station_search import get_distinct_providers
 from bot.states import get_session
 from bot.services.trip_planner import (
@@ -31,13 +31,6 @@ from bot.services.trip_planner import (
 from bot.storage.users_db import DEFAULT_MAP_FORMAT, get_user_settings, upsert_user
 
 logger = logging.getLogger(__name__)
-
-PRICE_DISPLAY = {
-    None: "ללא הגבלה",
-    1.5: 'עד 1.50 ₪ לקוט"ש',
-    2.0: 'עד 2.00 ₪ לקוט"ש',
-    2.5: 'עד 2.50 ₪ לקוט"ש',
-}
 
 MAP_FORMAT_DISPLAY = {
     "interactive": "🗺️ מפה אינטראקטיבית",
@@ -64,7 +57,7 @@ async def _render_main_text(chat_id: int) -> str:
         connector_display=CONNECTOR_DISPLAY.get(user_settings.connector_filter, "הכל (ללא סינון)"),
         speed_display=SPEED_DISPLAY.get(user_settings.speed_filter, "הכל (ללא סינון)"),
         default_radius=user_settings.default_radius,
-        price_display=PRICE_DISPLAY.get(user_settings.max_price, "ללא הגבלה"),
+        price_display=format_price(user_settings.max_price, none_text="ללא הגבלה"),
         map_format_display=MAP_FORMAT_DISPLAY.get(user_settings.map_format, MAP_FORMAT_DISPLAY[DEFAULT_MAP_FORMAT]),
     )
 
@@ -153,7 +146,7 @@ async def _render_trip_main_text(chat_id: int) -> str:
         margin=user_settings.trip_safety_margin_percent or TRIP_DEFAULT_SAFETY_MARGIN_PERCENT,
         consumption=user_settings.trip_consumption_kwh_100km or TRIP_CONSUMPTION_KWH_PER_100KM,
         power=user_settings.trip_min_power_kw or TRIP_PREFERRED_MIN_POWER_KW,
-        price_display=PRICE_DISPLAY.get(user_settings.trip_max_price, "ללא הגבלה"),
+        price_display=format_price(user_settings.trip_max_price, none_text="ללא הגבלה"),
         providers_display=_trip_providers_display(user_settings.trip_allowed_providers),
     )
 

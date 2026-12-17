@@ -5,7 +5,7 @@ from telethon.tl.custom import Button
 from telethon.tl.types import KeyboardButtonWebView
 
 from bot.config import WEBAPP_URL
-from bot.services.formatter import CONNECTOR_DISPLAY, SPEED_DISPLAY
+from bot.services.formatter import CONNECTOR_DISPLAY, SPEED_DISPLAY, format_price
 
 
 def webapp_map_url(lat: float = None, lng: float = None) -> str:
@@ -354,14 +354,17 @@ def trip_price_keyboard(current) -> list:
     def mark(val, label: str) -> str:
         return f"✅ {label}" if current == val else label
 
+    def label(val) -> str:
+        return mark(val, format_price(val, none_text="ללא הגבלה", short=True))
+
     return [
         [
-            Button.inline(mark(None, "ללא הגבלה"), data=b"filter:tripprice:NONE"),
-            Button.inline(mark(1.5, "עד 1.50 ₪"), data=b"filter:tripprice:1.5"),
+            Button.inline(label(None), data=b"filter:tripprice:NONE"),
+            Button.inline(label(1.5), data=b"filter:tripprice:1.5"),
         ],
         [
-            Button.inline(mark(2.0, "עד 2.00 ₪"), data=b"filter:tripprice:2.0"),
-            Button.inline(mark(2.5, "עד 2.50 ₪"), data=b"filter:tripprice:2.5"),
+            Button.inline(label(2.0), data=b"filter:tripprice:2.0"),
+            Button.inline(label(2.5), data=b"filter:tripprice:2.5"),
         ],
         [
             Button.inline("↩️ חזרה", data=b"settings:trip"),
@@ -441,14 +444,17 @@ def price_keyboard(current) -> list:
     def mark(val, label: str) -> str:
         return f"✅ {label}" if current == val else label
 
+    def label(val) -> str:
+        return mark(val, format_price(val, none_text="ללא הגבלה", short=True))
+
     return [
         [
-            Button.inline(mark(None, "ללא הגבלה"), data=b"filter:price:NONE"),
-            Button.inline(mark(1.5, "עד 1.50 ₪"), data=b"filter:price:1.5"),
+            Button.inline(label(None), data=b"filter:price:NONE"),
+            Button.inline(label(1.5), data=b"filter:price:1.5"),
         ],
         [
-            Button.inline(mark(2.0, "עד 2.00 ₪"), data=b"filter:price:2.0"),
-            Button.inline(mark(2.5, "עד 2.50 ₪"), data=b"filter:price:2.5"),
+            Button.inline(label(2.0), data=b"filter:price:2.0"),
+            Button.inline(label(2.5), data=b"filter:price:2.5"),
         ],
         [
             Button.inline("↩️ חזרה", data=b"settings:main"),
