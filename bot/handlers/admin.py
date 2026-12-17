@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import closing
 from datetime import datetime, timezone
 import html
 import json
@@ -278,10 +279,9 @@ def _insert_manual_station_sync(db_path: str, data: dict) -> int:
         "sources": "manual",
         "is_gov_official": 0,
     }
-    with sqlite3.connect(db_path) as conn:
+    with closing(sqlite3.connect(db_path)) as conn, conn:
         cursor = conn.cursor()
         cursor.execute(manual_stations.INSERT_SQL, params)
-        conn.commit()
         row_id = cursor.lastrowid
     # The database is replaced by `git pull`; the ledger lets the row come back.
     manual_stations.record(db_path, params)

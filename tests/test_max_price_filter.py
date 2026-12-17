@@ -2,6 +2,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,6 +40,27 @@ class MaxPriceFilterTests(unittest.TestCase):
 
     def test_unpriced_station_present_without_max_price(self):
         self.assertEqual(self._ids(None), {1, 2, 3})
+
+    def test_search_closes_sqlite_connection(self):
+        closed = []
+        real_connect = sqlite3.connect
+
+        class _TrackedConnection(sqlite3.Connection):
+            def close(self):
+                closed.append(True)
+                super().close()
+
+        def tracked_connect(*args, **kwargs):
+            kwargs.setdefault("factory", _TrackedConnection)
+            return real_connect(*args, **kwargs)
+
+        with patch.object(station_search.sqlite3, "connect", side_effect=tracked_connect):
+            res = station_search._find_nearby_sync(self.db, 32.08, 34.78, 5.0)
+            providers = station_search._get_distinct_providers_sync(self.db)
+
+        self.assertEqual(len(res), 3)
+        self.assertEqual(providers, [])
+        self.assertEqual(len(closed), 2)
 
 
 if __name__ == "__main__":
