@@ -1,6 +1,6 @@
 // Pure trip-planning logic: route distance, effective range, and charging-stop
 // selection. No DOM/fetch here so it can run identically in the browser and
-// under plain Node for testing (see test_trip_logic.mjs).
+// under plain Node for testing (see tests/test_trip_js_parity.py).
 (function (root) {
   "use strict";
 
