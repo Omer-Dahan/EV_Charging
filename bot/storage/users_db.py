@@ -225,8 +225,6 @@ async def get_map_stats(db_path: str) -> Dict[str, int]:
         "total_maps": 0,
         "geoapify_maps": 0,
         "fallback_maps": 0,
-        "osm_maps": 0,
-        "failed_maps": 0,
     }
     try:
         async with aiosqlite.connect(db_path) as db:
@@ -241,14 +239,6 @@ async def get_map_stats(db_path: str) -> Dict[str, int]:
             async with db.execute("SELECT COUNT(*) FROM map_events WHERE provider = 'osm_fallback'") as cursor:
                 row = await cursor.fetchone()
                 stats["fallback_maps"] = row[0] if row else 0
-
-            async with db.execute("SELECT COUNT(*) FROM map_events WHERE provider = 'osm' AND success = 1") as cursor:
-                row = await cursor.fetchone()
-                stats["osm_maps"] = row[0] if row else 0
-
-            async with db.execute("SELECT COUNT(*) FROM map_events WHERE success = 0") as cursor:
-                row = await cursor.fetchone()
-                stats["failed_maps"] = row[0] if row else 0
     except Exception:
         logger.exception("Failed to get map stats from users db")
     return stats
