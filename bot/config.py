@@ -2,6 +2,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field, field_validator
 from typing import Optional, Any
 
+from bot.hosts import WEBAPP_URL  # noqa: F401
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
@@ -51,7 +53,3 @@ def is_admin(user_id: Optional[int]) -> bool:
     if settings.admin_chat_id is not None:
         admin_ids.add(settings.admin_chat_id)
     return user_id in admin_ids
-
-
-# כתובת המפה האינטראקטיבית (GitHub Pages) שנפתחת מכפתורי ה-WebApp בבוט.
-WEBAPP_URL = "https://omer-dahan.github.io/EV_Charging/webapp/index.html"

@@ -158,7 +158,7 @@
   function searchPlaces(query, signal) {
     var key = query.toLowerCase();
     if (searchCache[key]) return Promise.resolve(searchCache[key]);
-    var url = "https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=il&accept-language=he&q=" + encodeURIComponent(query);
+    var url = EVMap.hosts.nominatim + "/search?format=json&limit=6&countrycodes=il&accept-language=he&q=" + encodeURIComponent(query);
     return fetch(url, { signal: signal }).then(function (res) {
       if (!res.ok) throw new Error("geocode request failed");
       return res.json();
@@ -169,7 +169,7 @@
   }
 
   function reverseGeocode(lat, lng) {
-    var url = "https://nominatim.openstreetmap.org/reverse?format=json&accept-language=he&lat=" + lat + "&lon=" + lng + "&zoom=16";
+    var url = EVMap.hosts.nominatim + "/reverse?format=json&accept-language=he&lat=" + lat + "&lon=" + lng + "&zoom=16";
     return fetch(url).then(function (res) {
       if (!res.ok) throw new Error("reverse geocode failed");
       return res.json();
@@ -356,7 +356,7 @@
   // ---------- routing ----------
 
   function fetchOsrmRoute(origin, destination) {
-    var url = "https://router.project-osrm.org/route/v1/driving/" +
+    var url = EVMap.hosts.osrm + "/route/v1/driving/" +
       origin.lng + "," + origin.lat + ";" + destination.lng + "," + destination.lat +
       "?overview=full&geometries=geojson";
     var controller = new AbortController();

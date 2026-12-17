@@ -6,16 +6,17 @@ from typing import Optional
 
 import requests
 
+from bot import hosts
 from bot.config import settings
 from bot.services.log_safety import describe_request_error
 from bot.services.station_search import haversine_km, is_in_israel
 
 logger = logging.getLogger(__name__)
 
-GEOAPIFY_GEOCODE_URL = "https://api.geoapify.com/v1/geocode/search"
+GEOAPIFY_GEOCODE_PATH = "/v1/geocode/search"
 GEOAPIFY_TIMEOUT_SEC = 5
 
-NOMINATIM_GEOCODE_URL = "https://nominatim.openstreetmap.org/search"
+NOMINATIM_GEOCODE_PATH = "/search"
 NOMINATIM_USER_AGENT = "ev-charging-bot/1.0 (Israel EV charging station Telegram bot; contact=bot-admin)"
 NOMINATIM_TIMEOUT_SEC = 6
 
@@ -142,7 +143,7 @@ def _geocode_geoapify_sync(text: str, api_key: str) -> list[dict]:
     }
     try:
         with requests.Session() as session:
-            resp = session.get(GEOAPIFY_GEOCODE_URL, params=params, timeout=GEOAPIFY_TIMEOUT_SEC)
+            resp = session.get(hosts.GEOAPIFY_API_HOST + GEOAPIFY_GEOCODE_PATH, params=params, timeout=GEOAPIFY_TIMEOUT_SEC)
         resp.raise_for_status()
         data = resp.json()
         features = data.get("features", [])
@@ -178,7 +179,7 @@ def _geocode_nominatim_sync(text: str) -> list[dict]:
     }
     try:
         resp = requests.get(
-            NOMINATIM_GEOCODE_URL,
+            hosts.NOMINATIM_HOST + NOMINATIM_GEOCODE_PATH,
             params=params,
             headers=headers,
             timeout=NOMINATIM_TIMEOUT_SEC,
