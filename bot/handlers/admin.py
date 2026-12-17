@@ -19,6 +19,7 @@ import manual_stations  # noqa: E402
 from bot.config import settings, is_admin, WEBAPP_URL
 from bot.services.formatter import _connectors_block
 from bot.services.geocoder import parse_coordinates
+from bot.services.station_search import is_in_israel
 from bot.states import get_session
 from bot.storage.users_db import get_usage_stats, get_map_stats
 from bot.services.bot_health import (
@@ -76,8 +77,8 @@ def admin_confirm_keyboard() -> list[list[Button]]:
 
 
 def is_valid_israel_coord(lat: float, lng: float) -> bool:
-    """בדיקת גבולות קואורדינטות בישראל (קו רוחב 29-34, קו אורך 34-36)."""
-    return 29.0 <= lat <= 34.0 and 34.0 <= lng <= 36.0
+    """בדיקת גבולות קואורדינטות בישראל."""
+    return is_in_israel(lat, lng)
 
 
 def parse_admin_coordinates(text: str) -> Optional[Tuple[float, float]]:
@@ -540,7 +541,6 @@ def register_handlers(client: TelegramClient) -> None:
             if not is_valid_israel_coord(lat, lng):
                 await event.respond(
                     f"❌ <b>הקואורדינטות ({lat:.4f}, {lng:.4f}) מחוץ לגבולות ישראל.</b>\n"
-                    "הטווח המותר: קו רוחב 29–34, קו אורך 34–36.\n"
                     "אנא נסה שוב או שתף מיקום GPS:",
                     buttons=admin_location_keyboard(),
                     parse_mode="html",
