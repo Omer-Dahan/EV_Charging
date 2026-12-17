@@ -243,15 +243,16 @@
     };
   }
 
-  function popupHtml(s) {
+  function popupHtml(s, extraHtml, namePrefix) {
     var addr = [s.a, s.c].filter(Boolean).join(", ");
     var urls = navUrls(s.lat, s.lng);
     var wazeUrl = urls.waze;
     var gmapUrl = urls.gmap;
+    var title = (namePrefix ? escapeHtml(namePrefix) : "") + escapeHtml(s.n || "עמדת טעינה");
 
     var html = '<div class="popup-header">' +
       '<div class="popup-icon">' + icon("zap") + "</div>" +
-      '<div class="popup-name">' + escapeHtml(s.n || "עמדת טעינה") + "</div>" +
+      '<div class="popup-name">' + title + "</div>" +
       "</div>";
 
     if (addr) html += '<div class="popup-line">' + icon("map-pin") + "<span>" + escapeHtml(addr) + "</span></div>";
@@ -260,6 +261,7 @@
     html += '<div class="popup-line">' + icon("banknote") + "<span>" + priceText(s.pr) + "</span></div>";
     if (s.g) html += '<div class="popup-verified">' + icon("shield-check") + "<span>מאומתת במאגר משרד האנרגיה</span></div>";
     if (s.approx) html += '<div class="popup-approx">' + icon("triangle-alert") + "<span>מיקום משוער</span></div>";
+    if (extraHtml) html += extraHtml;
 
     html += '<div class="popup-actions">' +
       '<a class="primary" href="' + wazeUrl + '" target="_blank" rel="noopener">' + icon("car") + "<span>Waze</span></a>" +
@@ -714,6 +716,7 @@
     connectorsText: connectorsText,
     priceText: priceText,
     navUrls: navUrls,
+    popupHtml: popupHtml,
     addResetViewControl: addResetViewControl,
     registerPane: registerPane,
     setActivePane: setActivePane,
