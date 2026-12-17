@@ -50,6 +50,9 @@ def max_power(connectors_short: list[dict]) -> float:
 def export(db_path=DB_PATH, out_path=OUT_PATH) -> None:
     manual_stations.restore(db_path)
     conn = sqlite3.connect(db_path)
+    mode = conn.execute("PRAGMA journal_mode").fetchone()
+    if not mode or str(mode[0]).lower() != "wal":
+        conn.execute("PRAGMA journal_mode=WAL")
     conn.row_factory = sqlite3.Row
     cols = {c[1] for c in conn.execute("PRAGMA table_info(locations)")}
     has_pid = "provider_id" in cols

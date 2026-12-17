@@ -62,6 +62,25 @@ class MaxPriceFilterTests(unittest.TestCase):
         self.assertEqual(providers, [])
         self.assertEqual(len(closed), 2)
 
+    def test_search_does_not_issue_journal_mode_pragma(self):
+        executed = []
+        real_connect = sqlite3.connect
+
+        class _SqlRecordingConnection(sqlite3.Connection):
+            def execute(self, sql, *args, **kwargs):
+                executed.append(sql)
+                return super().execute(sql, *args, **kwargs)
+
+        def tracked_connect(*args, **kwargs):
+            kwargs.setdefault("factory", _SqlRecordingConnection)
+            return real_connect(*args, **kwargs)
+
+        with patch.object(station_search.sqlite3, "connect", side_effect=tracked_connect):
+            station_search._find_nearby_sync(self.db, 32.08, 34.78, 5.0)
+            station_search._get_distinct_providers_sync(self.db)
+
+        self.assertFalse(any("journal_mode" in sql.lower() for sql in executed), executed)
+
 
 if __name__ == "__main__":
     unittest.main()
