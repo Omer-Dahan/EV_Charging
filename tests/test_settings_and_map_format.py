@@ -329,6 +329,59 @@ class TestSettingsKeyboardsAndHandlers(unittest.IsolatedAsyncioTestCase):
             saved_interactive = await get_user_settings(chat_id, self.users_db_path)
             self.assertEqual(saved_interactive.map_format, "interactive")
 
+    async def test_trip_provider_toggle_and_reset_refresh_sender_name(self):
+        mock_client = MagicMock()
+        registered_handlers = []
+
+        def mock_on(event_builder):
+            def decorator(f):
+                registered_handlers.append((event_builder, f))
+                return f
+            return decorator
+
+        mock_client.on = mock_on
+        register_settings_handlers(mock_client)
+        cb_filter_handler = registered_handlers[1][1]
+
+        chat_id = 1000
+        await upsert_user(
+            UserSettings(
+                chat_id=chat_id,
+                first_name="OldName",
+                username="old_u",
+                trip_allowed_providers=["Tesla"],
+            ),
+            self.users_db_path,
+        )
+
+        with patch("bot.config.settings.users_db_path", self.users_db_path), \
+             patch("bot.handlers.settings.get_distinct_providers", AsyncMock(return_value=["Afcon", "Tesla"])):
+            # Toggle Afcon on
+            ev_toggle = AsyncMock()
+            ev_toggle.chat_id = chat_id
+            ev_toggle.data = b"filter:tripprov:0"
+            ev_toggle.get_sender = AsyncMock(return_value=MagicMock(first_name="NewFirst", username="new_u"))
+            await cb_filter_handler(ev_toggle)
+
+            after_toggle = await get_user_settings(chat_id, self.users_db_path)
+            self.assertEqual(after_toggle.trip_allowed_providers, ["Tesla", "Afcon"])
+            self.assertEqual(after_toggle.first_name, "NewFirst")
+            self.assertEqual(after_toggle.username, "new_u")
+
+            # Reset providers -> clears list AND refreshes sender name
+            ev_reset = AsyncMock()
+            ev_reset.chat_id = chat_id
+            ev_reset.data = b"filter:tripprovreset:1"
+            ev_reset.get_sender = AsyncMock(return_value=MagicMock(first_name="ResetName", username="reset_u"))
+            await cb_filter_handler(ev_reset)
+
+            after_reset = await get_user_settings(chat_id, self.users_db_path)
+            self.assertEqual(after_reset.trip_allowed_providers, [])
+            self.assertEqual(after_reset.first_name, "ResetName")
+            self.assertEqual(after_reset.username, "reset_u")
+            ev_reset.answer.assert_called_with("✅ ההגדרה נשמרה!", alert=False)
+            ev_reset.edit.assert_called_once()
+
 
 class TestMapSendingFormat(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
