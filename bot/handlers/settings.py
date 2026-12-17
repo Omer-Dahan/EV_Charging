@@ -49,6 +49,7 @@ SETTINGS_MAIN_TEMPLATE = (
 )
 
 SAVED_TOAST = "✅ ההגדרה נשמרה!"
+TRIP_PROVIDERS_PROMPT = "🏭 בחר מפעילים מועדפים (בחירה מרובה). ללא בחירה - כל המפעילים מותרים:"
 
 
 async def _render_main_text(chat_id: int) -> str:
@@ -202,42 +203,34 @@ async def show_trip_price(event: events.CallbackQuery.Event) -> None:
     )
 
 
+async def _edit_trip_providers(
+    event: events.CallbackQuery.Event, all_providers: list[str], selected: list[str]
+) -> None:
+    await event.edit(
+        TRIP_PROVIDERS_PROMPT,
+        buttons=trip_providers_keyboard(all_providers, selected),
+    )
+
+
 async def show_trip_providers(event: events.CallbackQuery.Event) -> None:
     chat_id = event.chat_id
     user_settings = await get_user_settings(chat_id, app_settings.users_db_path)
     all_providers = await get_distinct_providers(app_settings.db_path)
-    await event.edit(
-        "🏭 בחר מפעילים מועדפים (בחירה מרובה). ללא בחירה - כל המפעילים מותרים:",
-        buttons=trip_providers_keyboard(all_providers, user_settings.trip_allowed_providers),
-    )
+    await _edit_trip_providers(event, all_providers, user_settings.trip_allowed_providers)
 
 
-async def _save_and_return_to_trip(event: events.CallbackQuery.Event, **field) -> None:
+async def _save(event: events.CallbackQuery.Event, render, **fields) -> None:
+    """שומר שדות בהגדרות המשתמש, מרענן פרטי שולח, מציג אישור ומריץ את מסך היעד."""
     chat_id = event.chat_id
     user_settings = await get_user_settings(chat_id, app_settings.users_db_path)
     sender = await event.get_sender()
     user_settings.first_name = getattr(sender, "first_name", "") or ""
     user_settings.username = getattr(sender, "username", "") or ""
-    for key, value in field.items():
+    for key, value in fields.items():
         setattr(user_settings, key, value)
     await upsert_user(user_settings, app_settings.users_db_path)
     await event.answer(SAVED_TOAST, alert=False)
-    text = await _render_trip_main_text(chat_id)
-    await event.edit(text, buttons=_trip_settings_keyboard(chat_id), parse_mode="html")
-
-
-async def _save_and_return(event: events.CallbackQuery.Event, **field) -> None:
-    chat_id = event.chat_id
-    user_settings = await get_user_settings(chat_id, app_settings.users_db_path)
-    sender = await event.get_sender()
-    user_settings.first_name = getattr(sender, "first_name", "") or ""
-    user_settings.username = getattr(sender, "username", "") or ""
-    for key, value in field.items():
-        setattr(user_settings, key, value)
-    await upsert_user(user_settings, app_settings.users_db_path)
-    await event.answer(SAVED_TOAST, alert=False)
-    text = await _render_main_text(chat_id)
-    await event.edit(text, buttons=settings_main_keyboard(), parse_mode="html")
+    await render(event)
 
 
 def register_handlers(client: TelegramClient) -> None:
@@ -262,7 +255,7 @@ def register_handlers(client: TelegramClient) -> None:
                 if fmt_val not in ("interactive", "document", "photo"):
                     await event.answer(ERROR_GENERIC, alert=True)
                     return
-                await _save_and_return(event, map_format=fmt_val)
+                await _save(event, show_main, map_format=fmt_val)
             elif data == "settings:trip":
                 await show_trip_main(event)
             elif data == "settings:trip:range":
@@ -296,12 +289,12 @@ def register_handlers(client: TelegramClient) -> None:
                 if value not in ("ALL", "CCS2_COMBO", "TYPE2", "CHADEMO"):
                     await event.answer(ERROR_GENERIC, alert=True)
                     return
-                await _save_and_return(event, connector_filter=value)
+                await _save(event, show_main, connector_filter=value)
             elif filter_type == "speed":
                 if value not in ("ALL", "SLOW", "FAST", "ULTRA"):
                     await event.answer(ERROR_GENERIC, alert=True)
                     return
-                await _save_and_return(event, speed_filter=value)
+                await _save(event, show_main, speed_filter=value)
             elif filter_type == "range":
                 try:
                     radius = int(value)
@@ -311,7 +304,7 @@ def register_handlers(client: TelegramClient) -> None:
                 if not (1 <= radius <= 200):
                     await event.answer(ERROR_GENERIC, alert=True)
                     return
-                await _save_and_return(event, default_radius=radius)
+                await _save(event, show_main, default_radius=radius)
             elif filter_type == "price":
                 if value == "NONE":
                     max_price = None
@@ -324,7 +317,7 @@ def register_handlers(client: TelegramClient) -> None:
                     if max_price < 0:
                         await event.answer(ERROR_GENERIC, alert=True)
                         return
-                await _save_and_return(event, max_price=max_price)
+                await _save(event, show_main, max_price=max_price)
             elif filter_type == "triprange":
                 try:
                     range_km = float(value)
@@ -334,7 +327,7 @@ def register_handlers(client: TelegramClient) -> None:
                 if not (100.0 <= range_km <= 800.0):
                     await event.answer(ERROR_GENERIC, alert=True)
                     return
-                await _save_and_return_to_trip(event, trip_real_range_km=range_km)
+                await _save(event, show_trip_main, trip_real_range_km=range_km)
             elif filter_type == "tripmargin":
                 try:
                     margin = float(value)
@@ -344,7 +337,7 @@ def register_handlers(client: TelegramClient) -> None:
                 if not (0.0 <= margin <= 50.0):
                     await event.answer(ERROR_GENERIC, alert=True)
                     return
-                await _save_and_return_to_trip(event, trip_safety_margin_percent=margin)
+                await _save(event, show_trip_main, trip_safety_margin_percent=margin)
             elif filter_type == "tripconsumption":
                 if value == "DEFAULT":
                     consumption = None
@@ -357,7 +350,7 @@ def register_handlers(client: TelegramClient) -> None:
                     if not (5.0 <= consumption <= 50.0):
                         await event.answer(ERROR_GENERIC, alert=True)
                         return
-                await _save_and_return_to_trip(event, trip_consumption_kwh_100km=consumption)
+                await _save(event, show_trip_main, trip_consumption_kwh_100km=consumption)
             elif filter_type == "trippower":
                 try:
                     power_kw = float(value)
@@ -367,7 +360,7 @@ def register_handlers(client: TelegramClient) -> None:
                 if not (1.0 <= power_kw <= 400.0):
                     await event.answer(ERROR_GENERIC, alert=True)
                     return
-                await _save_and_return_to_trip(event, trip_min_power_kw=power_kw)
+                await _save(event, show_trip_main, trip_min_power_kw=power_kw)
             elif filter_type == "tripprice":
                 if value == "NONE":
                     trip_max_price = None
@@ -380,7 +373,7 @@ def register_handlers(client: TelegramClient) -> None:
                     if trip_max_price < 0:
                         await event.answer(ERROR_GENERIC, alert=True)
                         return
-                await _save_and_return_to_trip(event, trip_max_price=trip_max_price)
+                await _save(event, show_trip_main, trip_max_price=trip_max_price)
             elif filter_type == "tripprov":
                 try:
                     idx = int(value)
@@ -392,33 +385,23 @@ def register_handlers(client: TelegramClient) -> None:
                     await event.answer(ERROR_GENERIC, alert=True)
                     return
                 provider = all_providers[idx]
-                chat_id = event.chat_id
-                user_settings = await get_user_settings(chat_id, app_settings.users_db_path)
+                user_settings = await get_user_settings(event.chat_id, app_settings.users_db_path)
                 selected = list(user_settings.trip_allowed_providers)
                 if provider in selected:
                     selected.remove(provider)
                 else:
                     selected.append(provider)
-                sender = await event.get_sender()
-                user_settings.first_name = getattr(sender, "first_name", "") or ""
-                user_settings.username = getattr(sender, "username", "") or ""
-                user_settings.trip_allowed_providers = selected
-                await upsert_user(user_settings, app_settings.users_db_path)
-                await event.answer(SAVED_TOAST, alert=False)
-                await event.edit(
-                    "🏭 בחר מפעילים מועדפים (בחירה מרובה). ללא בחירה - כל המפעילים מותרים:",
-                    buttons=trip_providers_keyboard(all_providers, selected),
+                await _save(
+                    event,
+                    lambda e: _edit_trip_providers(e, all_providers, selected),
+                    trip_allowed_providers=selected,
                 )
             elif filter_type == "tripprovreset":
-                chat_id = event.chat_id
-                user_settings = await get_user_settings(chat_id, app_settings.users_db_path)
-                user_settings.trip_allowed_providers = []
-                await upsert_user(user_settings, app_settings.users_db_path)
-                await event.answer(SAVED_TOAST, alert=False)
                 all_providers = await get_distinct_providers(app_settings.db_path)
-                await event.edit(
-                    "🏭 בחר מפעילים מועדפים (בחירה מרובה). ללא בחירה - כל המפעילים מותרים:",
-                    buttons=trip_providers_keyboard(all_providers, []),
+                await _save(
+                    event,
+                    lambda e: _edit_trip_providers(e, all_providers, []),
+                    trip_allowed_providers=[],
                 )
             else:
                 # Unknown filter type — ignore silently (defensive).
