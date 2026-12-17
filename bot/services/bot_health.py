@@ -142,7 +142,6 @@ async def get_database_stats(db_path: str, users_db_path: str) -> Dict[str, Any]
         "locations_count": 0,
         "priced_locations_count": 0,
         "operators_count": 0,
-        "total_chargers": 0,
         "db_size": "0 B",
         "users_db_size": "0 B",
         "db_exists": False,
@@ -180,10 +179,6 @@ async def get_database_stats(db_path: str, users_db_path: str) -> Dict[str, Any]
                 ) as cursor:
                     row = await cursor.fetchone()
                     stats["operators_count"] = row[0] if row else 0
-
-                async with db.execute("SELECT SUM(stations_count) FROM locations") as cursor:
-                    row = await cursor.fetchone()
-                    stats["total_chargers"] = row[0] if row and row[0] is not None else 0
         except Exception:
             logger.exception("Failed to query database stats from %s", db_path)
 

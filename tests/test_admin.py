@@ -188,7 +188,7 @@ class TestStatsAndUsersDB(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(map_stats["total_maps"], 3)
         self.assertEqual(map_stats["geoapify_maps"], 2)
         self.assertEqual(map_stats["fallback_maps"], 1)
-        self.assertEqual(map_stats["failed_maps"], 1)
+        self.assertEqual(set(map_stats), {"total_maps", "geoapify_maps", "fallback_maps"})
 
     async def test_database_stats(self):
         db_stats = await get_database_stats(self.stations_db_path, self.users_db_path)
@@ -196,7 +196,7 @@ class TestStatsAndUsersDB(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(db_stats["locations_count"], 3)
         self.assertEqual(db_stats["priced_locations_count"], 2)
         self.assertEqual(db_stats["operators_count"], 2)
-        self.assertEqual(db_stats["total_chargers"], 7)
+        self.assertNotIn("total_chargers", db_stats)
 
 
 class TestBotHealthAndPrivacy(unittest.IsolatedAsyncioTestCase):
