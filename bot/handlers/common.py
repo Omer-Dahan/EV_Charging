@@ -4,6 +4,9 @@ import re
 CANCEL_PATTERN = r"^(?:/cancel|(?:❌\s*)?ביטול$)"
 CANCEL_RE = re.compile(CANCEL_PATTERN)
 
+SEARCH_TEXT_HINT = "שלח רחוב או שכונה ועיר מופרדים בפסיק (לדוגמה: <i>הרצל 7, חיפה</i>)"
+SEARCH_COORDS_HINT = "שלח קואורדינטות GPS (לדוגמה: <code>32.0853, 34.7818</code>)"
+
 
 def is_cancel(text: str) -> bool:
     """מחזיר True אם ההודעה היא פקודת או כפתור ביטול."""

@@ -90,6 +90,41 @@ class TestStartHandler(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(TypeError):
                 await self.handle_start(event)
 
+    def test_site_count_and_search_hints_come_from_shared_sources(self):
+        from bot.config import settings
+        from bot.handlers import callbacks, location, trip_screens
+        from bot.handlers.common import SEARCH_COORDS_HINT, SEARCH_TEXT_HINT
+        from bot.handlers.start import get_welcome_message
+
+        # Current live DB count (3,564) rounds to כ-3,600 and is not hard-coded as 3,500
+        self.assertIn("כ-3,600", get_welcome_message(settings.db_path))
+        self.assertIn("כ-3,600", callbacks.get_info_how_message(settings.db_path))
+
+        # Shared hint strings appear in all five places
+        for msg in (
+            get_welcome_message(settings.db_path),
+            callbacks.get_info_how_message(settings.db_path),
+            location.NO_GEOCODE_RESULTS.format(query="x"),
+            location.LOCATION_PROMPT_MESSAGE,
+            location.MISSING_CITY_MESSAGE,
+            trip_screens.render_missing_city()[0],
+        ):
+            self.assertIn(SEARCH_TEXT_HINT, msg)
+            self.assertIn(SEARCH_COORDS_HINT, msg)
+
+        # Updating a temp DB updates the count automatically
+        db_path = os.path.join(self.temp_dir.name, "dynamic_stations.db")
+        conn = sqlite3.connect(db_path)
+        conn.execute("CREATE TABLE locations (id INTEGER PRIMARY KEY, lat REAL, lng REAL)")
+        conn.executemany(
+            "INSERT INTO locations (lat, lng) VALUES (?, ?)",
+            [(32.0, 34.8)] * 4210,
+        )
+        conn.commit()
+        conn.close()
+        self.assertIn("כ-4,200", get_welcome_message(db_path))
+        self.assertIn("כ-4,200", callbacks.get_info_how_message(db_path))
+
 
 if __name__ == "__main__":
     unittest.main()

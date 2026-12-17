@@ -9,6 +9,7 @@ from typing import Optional
 
 from telethon.tl.custom import Button
 
+from bot.handlers.common import SEARCH_COORDS_HINT, SEARCH_TEXT_HINT
 from bot.keyboards.inline import nav_urls, trip_geocode_selection_keyboard, trip_myplans_keyboard
 from bot.services.formatter import format_duration, format_price, format_trip_plan
 from bot.services.station_search import get_station_max_power
@@ -112,9 +113,8 @@ def render_planning() -> tuple[str, list]:
 
 def render_missing_city() -> tuple[str, list]:
     text = (
-        "📍 בלי שם יישוב קשה לאתר כתובת במדויק. כתוב רחוב או שכונה, פסיק, ואז עיר —\n"
-        "למשל <i>הרצל 7, חיפה</i>.\n\n"
-        "אפשר גם לשלוח קואורדינטות (<code>32.0853, 34.7818</code>)."
+        f"📍 בלי שם יישוב קשה לאתר כתובת במדויק. {SEARCH_TEXT_HINT}.\n\n"
+        f"אפשר גם: {SEARCH_COORDS_HINT}."
     )
     return text, [_cancel_row()]
 
