@@ -78,6 +78,14 @@ def trip_map_keyboard(
     ]]
 
 
+def nav_urls(lat: float, lng: float) -> tuple[str, str]:
+    """Return (waze_url, google_maps_url) for navigating to (lat, lng)."""
+    return (
+        f"https://waze.com/ul?ll={lat},{lng}&navigate=yes",
+        f"https://www.google.com/maps/dir/?api=1&destination={lat},{lng}",
+    )
+
+
 def station_card_keyboard(
     station_id: int,
     idx: int,          # 0-based
@@ -89,8 +97,7 @@ def station_card_keyboard(
     user_lng: float = None,
     is_private: bool = True,
 ) -> list:
-    waze_url = f"https://waze.com/ul?ll={lat},{lng}&navigate=yes"
-    gmap_url = f"https://www.google.com/maps/dir/?api=1&destination={lat},{lng}"
+    waze_url, gmap_url = nav_urls(lat, lng)
 
     prev_disabled = idx == 0
     next_disabled = idx == total - 1
