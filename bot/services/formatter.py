@@ -1,27 +1,23 @@
-import json
 from typing import Optional
 
-from bot.services.station_search import get_station_max_power
+from bot.services.station_search import (
+    CONNECTOR_NAMES,
+    get_station_max_power,
+    parse_connectors,
+)
 from bot.services.trip_planner import TRIP_ROAD_DISTANCE_FACTOR
 
 CONNECTOR_DISPLAY = {
-    "CCS2_COMBO": "⚡ CCS2 (DC)",
-    "TYPE2": "🔌 Type 2 (AC)",
-    "CHADEMO": "🇯🇵 CHAdeMO",
-    "OTHER": "🔌 שקע אחר",
+    "ALL": "הכל (ללא סינון)",
+    "CCS2_COMBO": f"⚡ {CONNECTOR_NAMES['CCS2_COMBO']}",
+    "TYPE2": f"🔌 {CONNECTOR_NAMES['TYPE2']}",
+    "CHADEMO": f"🇯🇵 {CONNECTOR_NAMES['CHADEMO']}",
+    "OTHER": "🔌 אחר",
 }
 
 
 def _connectors_block(connectors_raw) -> str:
-    if isinstance(connectors_raw, list):
-        connectors = connectors_raw
-    elif isinstance(connectors_raw, str):
-        try:
-            connectors = json.loads(connectors_raw or "[]")
-        except (json.JSONDecodeError, TypeError):
-            connectors = []
-    else:
-        connectors = []
+    connectors = parse_connectors(connectors_raw)
     if not connectors:
         return "לא צוין"
     parts = []

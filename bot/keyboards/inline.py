@@ -5,6 +5,7 @@ from telethon.tl.custom import Button
 from telethon.tl.types import KeyboardButtonWebView
 
 from bot.config import WEBAPP_URL
+from bot.services.formatter import CONNECTOR_DISPLAY
 
 
 def webapp_map_url(lat: float = None, lng: float = None) -> str:
@@ -393,12 +394,12 @@ def connector_keyboard(current: str) -> list:
 
     return [
         [
-            Button.inline(mark("CCS2_COMBO", "⚡ CCS2 (מהיר DC)"), data=b"filter:connector:CCS2_COMBO"),
-            Button.inline(mark("TYPE2", "🔌 Type 2 (AC)"), data=b"filter:connector:TYPE2"),
+            Button.inline(mark("CCS2_COMBO", CONNECTOR_DISPLAY["CCS2_COMBO"]), data=b"filter:connector:CCS2_COMBO"),
+            Button.inline(mark("TYPE2", CONNECTOR_DISPLAY["TYPE2"]), data=b"filter:connector:TYPE2"),
         ],
         [
-            Button.inline(mark("CHADEMO", "🇯🇵 CHAdeMO"), data=b"filter:connector:CHADEMO"),
-            Button.inline(mark("ALL", "הכל (ללא סינון)"), data=b"filter:connector:ALL"),
+            Button.inline(mark("CHADEMO", CONNECTOR_DISPLAY["CHADEMO"]), data=b"filter:connector:CHADEMO"),
+            Button.inline(mark("ALL", CONNECTOR_DISPLAY["ALL"]), data=b"filter:connector:ALL"),
         ],
         [
             Button.inline("↩️ חזרה", data=b"settings:main"),

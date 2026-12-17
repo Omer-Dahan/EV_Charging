@@ -19,8 +19,15 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return R * 2 * math.asin(math.sqrt(a))
 
 
-def get_station_max_power(connectors_raw) -> float:
-    """מחשב מהירות מקסימלית (kW) של עמדה מתוך המחברים. מחזיר 0.0 אם אין מחברים/נתונים."""
+CONNECTOR_NAMES = {
+    "CCS2_COMBO": "CCS2",
+    "TYPE2": "Type2",
+    "CHADEMO": "CHAdeMO",
+}
+
+
+def parse_connectors(connectors_raw) -> list[dict]:
+    """מפענח שדה מחברים (מחרוזת JSON, רשימה או dict) לרשימת מילונים תקינה."""
     if isinstance(connectors_raw, dict):
         connectors_raw = connectors_raw.get("connectors")
     if isinstance(connectors_raw, str):
@@ -32,16 +39,20 @@ def get_station_max_power(connectors_raw) -> float:
         connectors = connectors_raw
     else:
         connectors = []
+    return [c for c in connectors if isinstance(c, dict)]
 
+
+def get_station_max_power(connectors_raw) -> float:
+    """מחשב מהירות מקסימלית (kW) של עמדה מתוך המחברים. מחזיר 0.0 אם אין מחברים/נתונים."""
+    connectors = parse_connectors(connectors_raw)
     powers = []
     for c in connectors:
-        if isinstance(c, dict):
-            p = c.get("maxPower")
-            if p is not None:
-                try:
-                    powers.append(float(p))
-                except (ValueError, TypeError):
-                    pass
+        p = c.get("maxPower")
+        if p is not None:
+            try:
+                powers.append(float(p))
+            except (ValueError, TypeError):
+                pass
     return max(powers) if powers else 0.0
 
 
@@ -49,18 +60,8 @@ def station_matches_connector(connectors_raw, connector_filter: str) -> bool:
     """connector_filter: 'CCS2_COMBO' | 'TYPE2' | 'CHADEMO' | 'ALL'"""
     if connector_filter == "ALL":
         return True
-    if isinstance(connectors_raw, dict):
-        connectors_raw = connectors_raw.get("connectors")
-    if isinstance(connectors_raw, str):
-        try:
-            connectors = json.loads(connectors_raw or "[]")
-        except (json.JSONDecodeError, TypeError):
-            connectors = []
-    elif isinstance(connectors_raw, list):
-        connectors = connectors_raw
-    else:
-        connectors = []
-    return any(isinstance(c, dict) and c.get("standard") == connector_filter for c in connectors)
+    connectors = parse_connectors(connectors_raw)
+    return any(c.get("standard") == connector_filter for c in connectors)
 
 
 def station_matches_speed(connectors_raw, speed_filter: str) -> bool:
@@ -258,13 +259,14 @@ def _find_nearby_sync(
         dist = haversine_km(user_lat, user_lng, row["lat"], row["lng"])
         if dist > radius_km:
             continue
-        if not station_matches_connector(row["connectors"], connector_filter):
+        connectors = parse_connectors(row["connectors"])
+        if not station_matches_connector(connectors, connector_filter):
             continue
-        if not station_matches_speed(row["connectors"], speed_filter):
+        if not station_matches_speed(connectors, speed_filter):
             continue
         d = dict(row)
         d["distance_km"] = dist
-        d["max_power"] = get_station_max_power(row["connectors"])
+        d["max_power"] = get_station_max_power(connectors)
         results.append(d)
 
     selected = apply_smart_mix(results, limit=limit, sort_by=sort_by, radius_km=radius_km)
