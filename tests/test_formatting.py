@@ -78,5 +78,48 @@ class TestFormatDuration(unittest.TestCase):
                 self.assertEqual(format_duration(m / 60), js_out)
 
 
+class TestWebappPopupBuilder(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_trip_popup_delegates_to_shared_popup_html_and_shows_full_details(self):
+        js = """
+        const fs = require("fs");
+        const vm = require("vm");
+        const appSrc = fs.readFileSync(process.argv[1], "utf8");
+        const tripSrc = fs.readFileSync(process.argv[2], "utf8");
+        const extract = (src, re) => {
+          const m = src.match(re);
+          if (!m) throw new Error("missing " + re);
+          return m[0];
+        };
+        const ctx = {
+          ICON_PATHS: { zap: "", "map-pin": "", "building-2": "", plug: "", banknote: "", "shield-check": "", "triangle-alert": "", car: "", map: "" },
+          CONNECTOR_LABEL: { CCS2: "CCS2", Type2: "Type2", CHAdeMO: "CHAdeMO", Other: "אחר" },
+        };
+        const helpers = [
+          extract(appSrc, /function icon\\(name, cls\\)[\\s\\S]*?\\n  \\}/),
+          extract(appSrc, /function escapeHtml\\(str\\)[\\s\\S]*?\\n  \\}/),
+          extract(appSrc, /function connectorsText\\(cn\\)[\\s\\S]*?\\n  \\}/),
+          extract(appSrc, /function priceText\\(pr\\)[\\s\\S]*?\\n  \\}/),
+          extract(appSrc, /function navUrls\\(lat, lng\\)[\\s\\S]*?\\n  \\}/),
+          extract(appSrc, /function popupHtml\\(s[\\s\\S]*?\\n  \\}/),
+        ].join("\\n");
+        vm.runInNewContext(helpers + "\\nEVMap = { popupHtml };", ctx);
+        const buildStop = extract(tripSrc, /function buildStopPopupHtml\\([\\s\\S]*?\\n  \\}/);
+        vm.runInNewContext(buildStop + "\\nthis.buildStopPopupHtml = buildStopPopupHtml;", ctx);
+        const s = { n: "תחנה", a: "הרצל 1", c: "תל אביב", p: "EV", cn: [{t: "CCS2", kw: 150}], pr: 1.5, g: 1, approx: 1, lat: 32.0, lng: 34.8 };
+        console.log(JSON.stringify({ map: ctx.EVMap.popupHtml(s), trip: ctx.buildStopPopupHtml(s, 0, 120) }));
+        """
+        res = subprocess.run(
+            ["node", "-e", js, str(ROOT / "webapp" / "app.js"), str(ROOT / "webapp" / "trip-ui.js")],
+            capture_output=True, text=True, check=True,
+        )
+        out = json.loads(res.stdout)
+        for key in ("הרצל 1, תל אביב", "מאומתת במאגר משרד האנרגיה", "מיקום משוער", "CCS2 150kW"):
+            self.assertIn(key, out["map"])
+            self.assertIn(key, out["trip"])
+        self.assertIn("1. תחנה", out["trip"])
+        self.assertIn("אחרי 120", out["trip"])
+
+
 if __name__ == "__main__":
     unittest.main()

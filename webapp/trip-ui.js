@@ -19,8 +19,6 @@
 
   var icon = EVMap.icon;
   var escapeHtml = EVMap.escapeHtml;
-  var connectorsText = EVMap.connectorsText;
-  var priceText = EVMap.priceText;
 
   var VEHICLE_KEY = "ev-trip-vehicle-v1";
   var TRIPS_KEY = "ev-trip-saved-v1";
@@ -506,20 +504,8 @@
   }
 
   function buildStopPopupHtml(s, index, distanceFromStartKm) {
-    var urls = EVMap.navUrls(s.lat, s.lng);
-    var wazeUrl = urls.waze;
-    var gmapUrl = urls.gmap;
-    var html = '<div class="popup-header"><div class="popup-icon">' + icon("zap") + "</div>" +
-      '<div class="popup-name">' + (index + 1) + ". " + escapeHtml(s.n || "עמדת טעינה") + "</div></div>";
-    if (s.p) html += '<div class="popup-line">' + icon("building-2") + "<span>" + escapeHtml(s.p) + "</span></div>";
-    html += '<div class="popup-line">' + icon("plug") + "<span>" + connectorsText(s.cn) + "</span></div>";
-    html += '<div class="popup-line">' + icon("banknote") + "<span>" + priceText(s.pr) + "</span></div>";
-    html += '<div class="popup-after-distance">אחרי ' + Math.round(distanceFromStartKm).toLocaleString("he-IL") + ' ק"מ מהמוצא</div>';
-    html += '<div class="popup-actions">' +
-      '<a class="primary" href="' + wazeUrl + '" target="_blank" rel="noopener">' + icon("car") + "<span>Waze</span></a>" +
-      '<a class="secondary" href="' + gmapUrl + '" target="_blank" rel="noopener">' + icon("map") + "<span>Google Maps</span></a>" +
-      "</div>";
-    return html;
+    var extraHtml = '<div class="popup-after-distance">אחרי ' + Math.round(distanceFromStartKm).toLocaleString("he-IL") + ' ק"מ מהמוצא</div>';
+    return EVMap.popupHtml(s, extraHtml, (index + 1) + ". ");
   }
 
   function renderSummary(route, plan, vehicle) {
