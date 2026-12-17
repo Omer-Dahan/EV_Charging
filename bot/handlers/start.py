@@ -1,9 +1,11 @@
-import asyncio
+import logging
 from telethon import TelegramClient, events
 
 from bot.config import settings
 from bot.keyboards.inline import welcome_keyboard
 from bot.storage.users_db import ensure_user
+
+logger = logging.getLogger(__name__)
 
 WELCOME_MESSAGE = (
     "⚡ <b>ברוך הבא לבוט עמדות הטעינה של ישראל!</b>\n\n"
@@ -19,13 +21,16 @@ WELCOME_MESSAGE = (
 def register_handlers(client: TelegramClient) -> None:
     @client.on(events.NewMessage(pattern=r'^/(start|help)'))
     async def handle_start(event: events.NewMessage.Event) -> None:
+        sender = None
         try:
             sender = await event.get_sender()
-            first_name = getattr(sender, "first_name", "") or ""
-            username = getattr(sender, "username", "") or ""
-            asyncio.create_task(ensure_user(event.chat_id, first_name, username, settings.users_db_path))
         except Exception:
-            pass
+            logger.warning("Could not fetch sender for chat_id=%s", event.chat_id, exc_info=True)
+
+        first_name = getattr(sender, "first_name", "") or ""
+        username = getattr(sender, "username", "") or ""
+        if event.chat_id is not None:
+            await ensure_user(event.chat_id, first_name, username, settings.users_db_path)
 
         await event.respond(
             WELCOME_MESSAGE,
