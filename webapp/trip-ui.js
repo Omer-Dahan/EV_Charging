@@ -612,7 +612,7 @@
     var vehicle = readVehicleInputs();
     vehicle.batteryPercent = readBatteryPercent();
     calcBtn.disabled = true;
-    setStatus("מחשב מסלול ועצירות טעינה&hellip;");
+    setStatus("מחשב מסלול ועצירות טעינה…");
     summaryEl.classList.add("hidden");
     stopsListEl.innerHTML = "";
     setTripHeadline(null);
