@@ -7,7 +7,7 @@ from typing import Iterable, Optional
 import requests
 
 from bot import hosts
-from bot.services.station_search import find_nearby, haversine_km
+from bot.services.station_search import find_along_points, haversine_km
 
 logger = logging.getLogger(__name__)
 
@@ -373,11 +373,10 @@ async def _collect_leg_candidates(
     candidates: dict = {}
     seen: set = set(exclude_ids)
 
-    for sample_km in _leg_sample_points(from_km, to_km):
-        lat, lng = point_at_km(route, sample_km)
-        _, nearby = await find_nearby(
-            db_path, lat, lng, radius_km=TRIP_ROUTE_POOL_RADIUS_KM, return_all=True
-        )
+    points = [point_at_km(route, km) for km in _leg_sample_points(from_km, to_km)]
+    per_point = await find_along_points(db_path, points, TRIP_ROUTE_POOL_RADIUS_KM)
+
+    for nearby in per_point:
         for station in nearby:
             station_id = station.get("id")
             key = station_id if station_id is not None else (station.get("lat"), station.get("lng"))
