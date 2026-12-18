@@ -266,6 +266,74 @@ def apply_smart_mix(
     return sort_stations(mixed, sort_by=sort_by)
 
 
+def _search_box(lat: float, lng: float, radius_km: float) -> tuple[float, float, float, float]:
+    lat_delta = radius_km / 111.32
+    lon_delta = radius_km / (111.32 * math.cos(math.radians(lat)))
+    return lat - lat_delta, lat + lat_delta, lng - lon_delta, lng + lon_delta
+
+
+def _find_along_points_sync(
+    db_path: str,
+    points: list[tuple[float, float]],
+    radius_km: float,
+) -> list[list[dict]]:
+    """
+    One query for a whole corridor: for each point, the stations within radius_km of it
+    (same rows, same order and same distance_km as _find_nearby_sync(return_all=True)
+    would give for that point), from a single connection and a single scan of the union box.
+    """
+    if not points:
+        return []
+    boxes = [_search_box(lat, lng, radius_km) for lat, lng in points]
+    query = """
+        SELECT
+            id, cello_id, name, address, city,
+            lat, lng, provider_name, max_per_kwh,
+            has_tariffs, connectors,
+            stations_count, is_gov_official, sources
+        FROM locations
+        WHERE
+            lat IS NOT NULL AND lng IS NOT NULL
+            AND lat BETWEEN :lat_min AND :lat_max
+            AND lng BETWEEN :lon_min AND :lon_max
+    """
+    params = {
+        "lat_min": min(b[0] for b in boxes), "lat_max": max(b[1] for b in boxes),
+        "lon_min": min(b[2] for b in boxes), "lon_max": max(b[3] for b in boxes),
+    }
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(query, params).fetchall()
+        rejected = feed_rules.rejected_ids(conn)
+    rows = [r for r in rows if r["id"] not in rejected]
+
+    max_power: dict = {}
+    per_point: list[list[dict]] = []
+    for (lat, lng), (lat_min, lat_max, lon_min, lon_max) in zip(points, boxes):
+        found = []
+        for row in rows:
+            if not (lat_min <= row["lat"] <= lat_max and lon_min <= row["lng"] <= lon_max):
+                continue
+            dist = haversine_km(lat, lng, row["lat"], row["lng"])
+            if dist > radius_km:
+                continue
+            if row["id"] not in max_power:
+                max_power[row["id"]] = get_station_max_power(parse_connectors(row["connectors"]))
+            d = dict(row)
+            d["distance_km"] = dist
+            d["max_power"] = max_power[row["id"]]
+            found.append(d)
+        per_point.append(found)
+    return per_point
+
+
+async def find_along_points(
+    db_path: str, points: list[tuple[float, float]], radius_km: float
+) -> list[list[dict]]:
+    """Async wrapper for _find_along_points_sync."""
+    return await asyncio.to_thread(_find_along_points_sync, db_path, points, radius_km)
+
+
 def _find_nearby_sync(
     db_path: str,
     user_lat: float,
