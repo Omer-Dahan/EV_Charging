@@ -272,20 +272,7 @@ def _search_box(lat: float, lng: float, radius_km: float) -> tuple[float, float,
     return lat - lat_delta, lat + lat_delta, lng - lon_delta, lng + lon_delta
 
 
-def _find_along_points_sync(
-    db_path: str,
-    points: list[tuple[float, float]],
-    radius_km: float,
-) -> list[list[dict]]:
-    """
-    One query for a whole corridor: for each point, the stations within radius_km of it
-    (same rows, same order and same distance_km as _find_nearby_sync(return_all=True)
-    would give for that point), from a single connection and a single scan of the union box.
-    """
-    if not points:
-        return []
-    boxes = [_search_box(lat, lng, radius_km) for lat, lng in points]
-    query = """
+_LOCATION_COLUMNS_SQL = """
         SELECT
             id, cello_id, name, address, city,
             lat, lng, provider_name, max_per_kwh,
@@ -296,16 +283,53 @@ def _find_along_points_sync(
             lat IS NOT NULL AND lng IS NOT NULL
             AND lat BETWEEN :lat_min AND :lat_max
             AND lng BETWEEN :lon_min AND :lon_max
+            AND (:max_price IS NULL OR max_per_kwh <= :max_price)
     """
+
+
+def _select_rows_in_box(
+    db_path: str,
+    box: tuple[float, float, float, float],
+    max_price: Optional[float] = None,
+) -> list[sqlite3.Row]:
+    """The one bbox query shared by the nearby and the along-a-trip searches (rejected feed rows removed)."""
+    lat_min, lat_max, lon_min, lon_max = box
     params = {
-        "lat_min": min(b[0] for b in boxes), "lat_max": max(b[1] for b in boxes),
-        "lon_min": min(b[2] for b in boxes), "lon_max": max(b[3] for b in boxes),
+        "lat_min": lat_min, "lat_max": lat_max,
+        "lon_min": lon_min, "lon_max": lon_max,
+        "max_price": max_price,
     }
+    # WAL mode is set once when the DB is built/exported (webapp/export_stations.py);
+    # the read path issues no mode-changing pragmas.
     with closing(sqlite3.connect(db_path)) as conn:
         conn.row_factory = sqlite3.Row
-        rows = conn.execute(query, params).fetchall()
+        rows = conn.execute(_LOCATION_COLUMNS_SQL, params).fetchall()
         rejected = feed_rules.rejected_ids(conn)
-    rows = [r for r in rows if r["id"] not in rejected]
+    return [r for r in rows if r["id"] not in rejected]
+
+
+def _find_along_points_sync(
+    db_path: str,
+    points: list[tuple[float, float]],
+    radius_km: float,
+) -> list[list[dict]]:
+    """
+    One query for a whole corridor: for each point, the stations within radius_km of it,
+    with distance_km and max_power, from a single connection and a single scan of the union box.
+
+    Deliberately UNFILTERED: unlike _find_nearby_sync it applies no max_price, connector or
+    speed filter and no apply_smart_mix. It returns every station in range, in table order.
+    The trip planner needs the full pool because it applies the user's preferences itself,
+    step by step, and relaxes them when nothing matches (trip_planner._relaxation_steps);
+    pre-filtering here would make that relaxation impossible.
+    """
+    if not points:
+        return []
+    boxes = [_search_box(lat, lng, radius_km) for lat, lng in points]
+    rows = _select_rows_in_box(db_path, (
+        min(b[0] for b in boxes), max(b[1] for b in boxes),
+        min(b[2] for b in boxes), max(b[3] for b in boxes),
+    ))
 
     max_power: dict = {}
     per_point: list[list[dict]] = []
@@ -346,38 +370,9 @@ def _find_nearby_sync(
     sort_by: str = "distance",
     return_all: bool = False,
 ) -> Union[list[dict], Tuple[list[dict], list[dict]]]:
-    lat_delta = radius_km / 111.32
-    lon_delta = radius_km / (111.32 * math.cos(math.radians(user_lat)))
-    lat_min = user_lat - lat_delta
-    lat_max = user_lat + lat_delta
-    lon_min = user_lng - lon_delta
-    lon_max = user_lng + lon_delta
-
-    query = """
-        SELECT
-            id, cello_id, name, address, city,
-            lat, lng, provider_name, max_per_kwh,
-            has_tariffs, connectors,
-            stations_count, is_gov_official, sources
-        FROM locations
-        WHERE
-            lat IS NOT NULL AND lng IS NOT NULL
-            AND lat BETWEEN :lat_min AND :lat_max
-            AND lng BETWEEN :lon_min AND :lon_max
-            AND (:max_price IS NULL OR max_per_kwh <= :max_price)
-    """
-    params = {
-        "lat_min": lat_min, "lat_max": lat_max,
-        "lon_min": lon_min, "lon_max": lon_max,
-        "max_price": max_price,
-    }
-    # WAL mode is set once when the DB is built/exported (webapp/export_stations.py);
-    # the read path issues no mode-changing pragmas.
-    with closing(sqlite3.connect(db_path)) as conn:
-        conn.row_factory = sqlite3.Row
-        rows = conn.execute(query, params).fetchall()
-        rejected = feed_rules.rejected_ids(conn)
-    rows = [r for r in rows if r["id"] not in rejected]
+    rows = _select_rows_in_box(
+        db_path, _search_box(user_lat, user_lng, radius_km), max_price
+    )
 
     results = []
     for row in rows:
