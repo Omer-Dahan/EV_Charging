@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -18,6 +19,10 @@ class AlongPointsIgnoresUserFiltersTests(unittest.TestCase):
     """The trip path returns the full pool; the trip planner applies and relaxes preferences itself."""
 
     def setUp(self):
+        # rejected_ids reads the gitignored data/city_centers_cache.json; stub it so a fresh clone passes
+        patcher = mock.patch.object(station_search.feed_rules, "rejected_ids", return_value=set())
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.db = str(Path(self.tmp.name) / "t.db")
