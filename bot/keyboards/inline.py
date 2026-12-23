@@ -261,20 +261,22 @@ def trip_settings_main_keyboard(in_trip_flow: bool = False) -> list:
     ]
 
 
-def trip_range_keyboard(current: float) -> list:
-    def mark(val: float, label: str) -> str:
-        return f"✅ {label}" if current == val else label
+def _mark(current, val, label: str) -> str:
+    """Prefix the label with a check when val is the currently selected value."""
+    return f"✅ {label}" if current == val else label
 
+
+def trip_range_keyboard(current: float) -> list:
     return [
         [
-            Button.inline(mark(250.0, '250 ק"מ'), data=b"filter:triprange:250"),
-            Button.inline(mark(300.0, '300 ק"מ'), data=b"filter:triprange:300"),
-            Button.inline(mark(350.0, '350 ק"מ'), data=b"filter:triprange:350"),
+            Button.inline(_mark(current, 250.0, '250 ק"מ'), data=b"filter:triprange:250"),
+            Button.inline(_mark(current, 300.0, '300 ק"מ'), data=b"filter:triprange:300"),
+            Button.inline(_mark(current, 350.0, '350 ק"מ'), data=b"filter:triprange:350"),
         ],
         [
-            Button.inline(mark(400.0, '400 ק"מ'), data=b"filter:triprange:400"),
-            Button.inline(mark(450.0, '450 ק"מ'), data=b"filter:triprange:450"),
-            Button.inline(mark(500.0, '500 ק"מ'), data=b"filter:triprange:500"),
+            Button.inline(_mark(current, 400.0, '400 ק"מ'), data=b"filter:triprange:400"),
+            Button.inline(_mark(current, 450.0, '450 ק"מ'), data=b"filter:triprange:450"),
+            Button.inline(_mark(current, 500.0, '500 ק"מ'), data=b"filter:triprange:500"),
         ],
         [
             Button.inline("↩️ חזרה", data=b"settings:trip"),
@@ -283,18 +285,15 @@ def trip_range_keyboard(current: float) -> list:
 
 
 def trip_margin_keyboard(current: float) -> list:
-    def mark(val: float, label: str) -> str:
-        return f"✅ {label}" if current == val else label
-
     return [
         [
-            Button.inline(mark(5.0, "5%"), data=b"filter:tripmargin:5"),
-            Button.inline(mark(10.0, "10%"), data=b"filter:tripmargin:10"),
-            Button.inline(mark(15.0, "15%"), data=b"filter:tripmargin:15"),
+            Button.inline(_mark(current, 5.0, "5%"), data=b"filter:tripmargin:5"),
+            Button.inline(_mark(current, 10.0, "10%"), data=b"filter:tripmargin:10"),
+            Button.inline(_mark(current, 15.0, "15%"), data=b"filter:tripmargin:15"),
         ],
         [
-            Button.inline(mark(20.0, "20%"), data=b"filter:tripmargin:20"),
-            Button.inline(mark(25.0, "25%"), data=b"filter:tripmargin:25"),
+            Button.inline(_mark(current, 20.0, "20%"), data=b"filter:tripmargin:20"),
+            Button.inline(_mark(current, 25.0, "25%"), data=b"filter:tripmargin:25"),
         ],
         [
             Button.inline("↩️ חזרה", data=b"settings:trip"),
@@ -303,21 +302,18 @@ def trip_margin_keyboard(current: float) -> list:
 
 
 def trip_consumption_keyboard(current: Optional[float]) -> list:
-    def mark(val: Optional[float], label: str) -> str:
-        return f"✅ {label}" if current == val else label
-
     return [
         [
-            Button.inline(mark(14.0, "14"), data=b"filter:tripconsumption:14"),
-            Button.inline(mark(16.0, "16"), data=b"filter:tripconsumption:16"),
-            Button.inline(mark(18.0, "18"), data=b"filter:tripconsumption:18"),
+            Button.inline(_mark(current, 14.0, "14"), data=b"filter:tripconsumption:14"),
+            Button.inline(_mark(current, 16.0, "16"), data=b"filter:tripconsumption:16"),
+            Button.inline(_mark(current, 18.0, "18"), data=b"filter:tripconsumption:18"),
         ],
         [
-            Button.inline(mark(20.0, "20"), data=b"filter:tripconsumption:20"),
-            Button.inline(mark(22.0, "22"), data=b"filter:tripconsumption:22"),
+            Button.inline(_mark(current, 20.0, "20"), data=b"filter:tripconsumption:20"),
+            Button.inline(_mark(current, 22.0, "22"), data=b"filter:tripconsumption:22"),
         ],
         [
-            Button.inline(mark(None, "🔄 ברירת מחדל (18)"), data=b"filter:tripconsumption:DEFAULT"),
+            Button.inline(_mark(current, None, "🔄 ברירת מחדל (18)"), data=b"filter:tripconsumption:DEFAULT"),
         ],
         [
             Button.inline("↩️ חזרה", data=b"settings:trip"),
@@ -326,17 +322,14 @@ def trip_consumption_keyboard(current: Optional[float]) -> list:
 
 
 def trip_power_keyboard(current: Optional[float]) -> list:
-    def mark(val: Optional[float], label: str) -> str:
-        return f"✅ {label}" if current == val else label
-
     return [
         [
-            Button.inline(mark(50.0, "50kW"), data=b"filter:trippower:50"),
-            Button.inline(mark(100.0, "100kW"), data=b"filter:trippower:100"),
+            Button.inline(_mark(current, 50.0, "50kW"), data=b"filter:trippower:50"),
+            Button.inline(_mark(current, 100.0, "100kW"), data=b"filter:trippower:100"),
         ],
         [
-            Button.inline(mark(150.0, "150kW"), data=b"filter:trippower:150"),
-            Button.inline(mark(200.0, "200kW"), data=b"filter:trippower:200"),
+            Button.inline(_mark(current, 150.0, "150kW"), data=b"filter:trippower:150"),
+            Button.inline(_mark(current, 200.0, "200kW"), data=b"filter:trippower:200"),
         ],
         [
             Button.inline("↩️ חזרה", data=b"settings:trip"),
@@ -345,11 +338,8 @@ def trip_power_keyboard(current: Optional[float]) -> list:
 
 
 def _price_keyboard(current, prefix: str, back_data: bytes) -> list:
-    def mark(val, label: str) -> str:
-        return f"✅ {label}" if current == val else label
-
     def label(val) -> str:
-        return mark(val, format_price(val, none_text="ללא הגבלה", short=True))
+        return _mark(current, val, format_price(val, none_text="ללא הגבלה", short=True))
 
     return [
         [
@@ -390,17 +380,14 @@ def trip_providers_keyboard(all_providers: list[str], selected: list[str]) -> li
 
 
 def connector_keyboard(current: str) -> list:
-    def mark(val: str, label: str) -> str:
-        return f"✅ {label}" if current == val else label
-
     return [
         [
-            Button.inline(mark("CCS2_COMBO", CONNECTOR_DISPLAY["CCS2_COMBO"]), data=b"filter:connector:CCS2_COMBO"),
-            Button.inline(mark("TYPE2", CONNECTOR_DISPLAY["TYPE2"]), data=b"filter:connector:TYPE2"),
+            Button.inline(_mark(current, "CCS2_COMBO", CONNECTOR_DISPLAY["CCS2_COMBO"]), data=b"filter:connector:CCS2_COMBO"),
+            Button.inline(_mark(current, "TYPE2", CONNECTOR_DISPLAY["TYPE2"]), data=b"filter:connector:TYPE2"),
         ],
         [
-            Button.inline(mark("CHADEMO", CONNECTOR_DISPLAY["CHADEMO"]), data=b"filter:connector:CHADEMO"),
-            Button.inline(mark("ALL", CONNECTOR_DISPLAY["ALL"]), data=b"filter:connector:ALL"),
+            Button.inline(_mark(current, "CHADEMO", CONNECTOR_DISPLAY["CHADEMO"]), data=b"filter:connector:CHADEMO"),
+            Button.inline(_mark(current, "ALL", CONNECTOR_DISPLAY["ALL"]), data=b"filter:connector:ALL"),
         ],
         [
             Button.inline("↩️ חזרה", data=b"settings:main"),
@@ -409,28 +396,22 @@ def connector_keyboard(current: str) -> list:
 
 
 def speed_keyboard(current: str) -> list:
-    def mark(val: str, label: str) -> str:
-        return f"✅ {label}" if current == val else label
-
     return [
-        [Button.inline(mark("SLOW", SPEED_DISPLAY["SLOW"]), data=b"filter:speed:SLOW")],
-        [Button.inline(mark("FAST", SPEED_DISPLAY["FAST"]), data=b"filter:speed:FAST")],
-        [Button.inline(mark("ULTRA", SPEED_DISPLAY["ULTRA"]), data=b"filter:speed:ULTRA")],
-        [Button.inline(mark("ALL", SPEED_DISPLAY["ALL"]), data=b"filter:speed:ALL")],
+        [Button.inline(_mark(current, "SLOW", SPEED_DISPLAY["SLOW"]), data=b"filter:speed:SLOW")],
+        [Button.inline(_mark(current, "FAST", SPEED_DISPLAY["FAST"]), data=b"filter:speed:FAST")],
+        [Button.inline(_mark(current, "ULTRA", SPEED_DISPLAY["ULTRA"]), data=b"filter:speed:ULTRA")],
+        [Button.inline(_mark(current, "ALL", SPEED_DISPLAY["ALL"]), data=b"filter:speed:ALL")],
         [Button.inline("↩️ חזרה", data=b"settings:main")],
     ]
 
 
 def range_keyboard(current: int) -> list:
-    def mark(val: int, label: str) -> str:
-        return f"✅ {label}" if current == val else label
-
     return [
         [
-            Button.inline(mark(10, '10 ק"מ'), data=b"filter:range:10"),
-            Button.inline(mark(20, '20 ק"מ'), data=b"filter:range:20"),
-            Button.inline(mark(40, '40 ק"מ'), data=b"filter:range:40"),
-            Button.inline(mark(100, '100 ק"מ'), data=b"filter:range:100"),
+            Button.inline(_mark(current, 10, '10 ק"מ'), data=b"filter:range:10"),
+            Button.inline(_mark(current, 20, '20 ק"מ'), data=b"filter:range:20"),
+            Button.inline(_mark(current, 40, '40 ק"מ'), data=b"filter:range:40"),
+            Button.inline(_mark(current, 100, '100 ק"מ'), data=b"filter:range:100"),
         ],
         [
             Button.inline("↩️ חזרה", data=b"settings:main"),
@@ -443,18 +424,15 @@ def price_keyboard(current) -> list:
 
 
 def map_format_keyboard(current: str) -> list:
-    def mark(val: str, label: str) -> str:
-        return f"✅ {label}" if current == val else label
-
     return [
         [
-            Button.inline(mark("interactive", "🗺️ מפה אינטראקטיבית (מומלץ)"), data=b"settings:mapfmt:interactive"),
+            Button.inline(_mark(current, "interactive", "🗺️ מפה אינטראקטיבית (מומלץ)"), data=b"settings:mapfmt:interactive"),
         ],
         [
-            Button.inline(mark("document", "📄 קובץ (חד, ללא דחיסה)"), data=b"settings:mapfmt:document"),
+            Button.inline(_mark(current, "document", "📄 קובץ (חד, ללא דחיסה)"), data=b"settings:mapfmt:document"),
         ],
         [
-            Button.inline(mark("photo", "🖼️ תמונה (תצוגה ישירה בצ'אט)"), data=b"settings:mapfmt:photo"),
+            Button.inline(_mark(current, "photo", "🖼️ תמונה (תצוגה ישירה בצ'אט)"), data=b"settings:mapfmt:photo"),
         ],
         [
             Button.inline("↩️ חזרה", data=b"settings:main"),
