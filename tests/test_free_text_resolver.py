@@ -1,3 +1,4 @@
+import _testenv  # noqa: F401
 import unittest
 from unittest.mock import AsyncMock, patch
 

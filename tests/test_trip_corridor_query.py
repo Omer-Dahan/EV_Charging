@@ -1,3 +1,4 @@
+import _testenv  # noqa: F401
 import asyncio
 import random
 import sqlite3

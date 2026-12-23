@@ -1,3 +1,4 @@
+import _testenv  # noqa: F401
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch

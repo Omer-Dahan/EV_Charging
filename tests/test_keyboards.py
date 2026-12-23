@@ -1,3 +1,4 @@
+import _testenv  # noqa: F401
 import unittest
 
 from bot.handlers.admin import admin_location_keyboard

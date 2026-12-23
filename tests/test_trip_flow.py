@@ -5,6 +5,7 @@ handlers ברצף ("❌ יש להזין מספר בין 1 ל-100" מיד אחר�
 מחקה את הסמנטיקה שגרמה לזה: telethon מחשב את הפילטר של כל handler בתוך לולאת
 ה-dispatch, כלומר *אחרי* שה-handler הקודם כבר שינה את ה-session.
 """
+import _testenv  # noqa: F401
 import ast
 import asyncio
 import contextlib

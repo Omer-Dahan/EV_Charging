@@ -1,5 +1,6 @@
 """Tests for the strip_price_prefix() station name cleaning function."""
 
+import _testenv  # noqa: F401
 import sys
 import os
 import unittest

@@ -1,3 +1,4 @@
+import _testenv  # noqa: F401
 import unittest
 
 from bot.keyboards import inline

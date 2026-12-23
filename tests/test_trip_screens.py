@@ -3,6 +3,7 @@
 כל מסך בזרימה הוא פונקציה טהורה שמחזירה (טקסט, כפתורים), ולכן אפשר לבדוק כאן בלי
 טלגרם את מה שהמשתמש ביקש: כל מסך מציג כפתורי המשך, בלי מקלדת תשובה ובלי מבוי סתום.
 """
+import _testenv  # noqa: F401
 import unittest
 
 from telethon.tl.types import KeyboardButtonCallback, KeyboardButtonUrl

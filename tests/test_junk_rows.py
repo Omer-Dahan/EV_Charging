@@ -1,3 +1,4 @@
+import _testenv  # noqa: F401
 import sys
 import unittest
 from pathlib import Path

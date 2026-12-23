@@ -1,5 +1,6 @@
 """The WebApp planner (webapp/trip-logic.js, run through node) must report the
 same first-leg range and stop count as the bot planner for the same trip."""
+import _testenv  # noqa: F401
 import asyncio
 import json
 import shutil

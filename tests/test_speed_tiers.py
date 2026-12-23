@@ -1,3 +1,4 @@
+import _testenv  # noqa: F401
 import json
 import shutil
 import subprocess

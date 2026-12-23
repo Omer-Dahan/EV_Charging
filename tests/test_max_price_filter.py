@@ -1,3 +1,4 @@
+import _testenv  # noqa: F401
 import sqlite3
 import sys
 import tempfile

@@ -1,3 +1,4 @@
+import _testenv  # noqa: F401
 import json
 import os
 import sqlite3
