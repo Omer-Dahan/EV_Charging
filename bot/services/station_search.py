@@ -318,7 +318,7 @@ def _find_along_points_sync(
     with distance_km and max_power, from a single connection and a single scan of the union box.
 
     Deliberately UNFILTERED: unlike _find_nearby_sync it applies no max_price, connector or
-    speed filter and no apply_smart_mix. It returns every station in range, in table order.
+    speed filter and no apply_smart_mix. It returns every station in range, in coords-index order (idx_locations_coords), not sorted.
     The trip planner needs the full pool because it applies the user's preferences itself,
     step by step, and relaxes them when nothing matches (trip_planner._relaxation_steps);
     pre-filtering here would make that relaxation impossible.
