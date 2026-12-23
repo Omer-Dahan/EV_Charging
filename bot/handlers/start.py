@@ -29,9 +29,6 @@ def get_welcome_message(db_path: Optional[str] = None) -> str:
     )
 
 
-WELCOME_MESSAGE = get_welcome_message(_DEFAULT_DB_PATH)
-
-
 def register_handlers(client: TelegramClient) -> None:
     @client.on(events.NewMessage(pattern=r'^/(start|help)'))
     async def handle_start(event: events.NewMessage.Event) -> None:

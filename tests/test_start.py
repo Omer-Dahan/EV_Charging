@@ -5,7 +5,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from bot.handlers.start import WELCOME_MESSAGE, register_handlers
+from bot.handlers.start import get_welcome_message, register_handlers
 from bot.storage.users_db import init_users_db
 
 
@@ -42,7 +42,7 @@ class TestStartHandler(unittest.IsolatedAsyncioTestCase):
             await self.handle_start(event)
 
         event.respond.assert_awaited_once()
-        self.assertEqual(event.respond.call_args[0][0], WELCOME_MESSAGE)
+        self.assertEqual(event.respond.call_args[0][0], get_welcome_message())
 
         conn = sqlite3.connect(self.users_db_path)
         try:
