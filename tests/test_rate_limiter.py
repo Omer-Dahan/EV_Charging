@@ -1,4 +1,3 @@
-import time
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -6,7 +5,6 @@ from telethon import events
 
 from bot.services.rate_limiter import (
     RateLimiter,
-    RateLimitResult,
     register_handlers as register_rate_limit_handlers,
 )
 

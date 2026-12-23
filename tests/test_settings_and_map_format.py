@@ -19,7 +19,6 @@ from bot.keyboards.inline import (
     webapp_map_url,
     webapp_trip_url,
 )
-from bot.states import get_session
 from bot.storage.users_db import (
     UserSettings,
     ensure_user,
@@ -284,9 +283,8 @@ class TestSettingsKeyboardsAndHandlers(unittest.IsolatedAsyncioTestCase):
         register_settings_handlers(mock_client)
 
         cb_settings_handler = registered_handlers[0][1]
-        cb_filter_handler = registered_handlers[1][1]
-
         chat_id = 999
+
         sender = MagicMock(first_name="Test", username="testuser")
 
         with patch("bot.config.settings.users_db_path", self.users_db_path):
