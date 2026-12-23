@@ -3,7 +3,6 @@ from dataclasses import dataclass, field
 import html
 import logging
 import os
-import re
 from typing import Awaitable, Callable, Literal, Optional
 
 from telethon import TelegramClient, events
@@ -238,7 +237,7 @@ async def execute_search(
         session = get_session(chat_id)
 
         if not results:
-            result_msg = await event.respond(
+            await event.respond(
                 NO_RESULTS_MESSAGE.format(radius=radius_km),
                 buttons=no_results_keyboard(radius_km),
                 parse_mode="html",
@@ -256,7 +255,7 @@ async def execute_search(
                     map_format=user_settings.map_format,
                 )
             text, buttons = render_station_card(session, is_private=event.is_private)
-            result_msg = await event.respond(
+            await event.respond(
                 text, buttons=buttons, parse_mode="html"
             )
 

@@ -42,9 +42,6 @@ def get_info_how_message(db_path: Optional[str] = None) -> str:
     )
 
 
-INFO_HOW_MESSAGE = get_info_how_message()
-
-
 def register_handlers(client: TelegramClient) -> None:
     @client.on(events.CallbackQuery(pattern=rb"^nav:"))
     async def handle_nav(event: events.CallbackQuery.Event) -> None:

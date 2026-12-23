@@ -2,7 +2,7 @@ import asyncio
 import bisect
 import logging
 import math
-from typing import Iterable, Optional
+from typing import Optional
 
 import requests
 
@@ -48,7 +48,6 @@ TRIP_ROAD_DISTANCE_FACTOR = 1.25
 TRIP_OSRM_PATH = "/route/v1/driving/{lng1},{lat1};{lng2},{lat2}"
 TRIP_ROUTING_TIMEOUT_S = 6.0
 
-TRIP_SEARCH_RADII_KM: tuple[float, ...] = (10.0, 20.0, 40.0)
 TRIP_PREFERRED_MIN_POWER_KW = 150.0
 TRIP_POWER_FALLBACK_FLOOR_KW = 1.0
 
