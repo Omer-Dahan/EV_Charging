@@ -1,4 +1,5 @@
 import _testenv  # noqa: F401
+from _helpers import make_mock_on
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -224,13 +225,7 @@ class TestRateLimiterHandlers(unittest.IsolatedAsyncioTestCase):
         self.mock_client = MagicMock()
         self.registered_handlers = []
 
-        def mock_on(event_builder):
-            def decorator(f):
-                self.registered_handlers.append((event_builder, f))
-                return f
-            return decorator
-
-        self.mock_client.on = mock_on
+        self.mock_client.on = make_mock_on(self.registered_handlers)
         register_rate_limit_handlers(self.mock_client, limiter=self.limiter)
 
         self.message_handler = self.registered_handlers[0][1]
@@ -313,13 +308,7 @@ class TestRateLimiterHandlers(unittest.IsolatedAsyncioTestCase):
         client = MagicMock()
         handlers = []
 
-        def mock_on(event_builder):
-            def decorator(f):
-                handlers.append((event_builder, f))
-                return f
-            return decorator
-
-        client.on = mock_on
+        client.on = make_mock_on(handlers)
         register_rate_limit_handlers(client, limiter=custom_limiter)
         msg_handler = handlers[0][1]
 

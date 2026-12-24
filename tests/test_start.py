@@ -1,4 +1,5 @@
 import _testenv  # noqa: F401
+from _helpers import make_mock_on
 import os
 import sqlite3
 import tempfile
@@ -19,13 +20,7 @@ class TestStartHandler(unittest.IsolatedAsyncioTestCase):
         mock_client = MagicMock()
         self.handlers = []
 
-        def mock_on(event_builder):
-            def decorator(fn):
-                self.handlers.append((event_builder, fn))
-                return fn
-            return decorator
-
-        mock_client.on = mock_on
+        mock_client.on = make_mock_on(self.handlers)
         register_handlers(mock_client)
         self.handle_start = self.handlers[0][1]
 

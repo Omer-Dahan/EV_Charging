@@ -1,4 +1,5 @@
 import _testenv  # noqa: F401
+from _helpers import UsersDbTestCase
 import os
 import sqlite3
 import tempfile
@@ -40,15 +41,7 @@ SAMPLE_PLAN = {
 }
 
 
-class TestTripPlanPersistence(unittest.IsolatedAsyncioTestCase):
-    async def asyncSetUp(self):
-        self.temp_dir = tempfile.TemporaryDirectory()
-        self.users_db_path = os.path.join(self.temp_dir.name, "test_users.db")
-        await init_users_db(self.users_db_path)
-
-    async def asyncTearDown(self):
-        self.temp_dir.cleanup()
-
+class TestTripPlanPersistence(UsersDbTestCase):
     async def test_save_and_retrieve_round_trip(self):
         plan_id = await save_trip_plan(
             chat_id=555,
@@ -115,15 +108,7 @@ class TestTripPlanPersistence(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(row)
 
 
-class TestCleanupOldTripPlans(unittest.IsolatedAsyncioTestCase):
-    async def asyncSetUp(self):
-        self.temp_dir = tempfile.TemporaryDirectory()
-        self.users_db_path = os.path.join(self.temp_dir.name, "test_users.db")
-        await init_users_db(self.users_db_path)
-
-    async def asyncTearDown(self):
-        self.temp_dir.cleanup()
-
+class TestCleanupOldTripPlans(UsersDbTestCase):
     def _insert_with_age(self, chat_id: int, days_old: int, destination_name: str) -> None:
         conn = sqlite3.connect(self.users_db_path)
         conn.execute(

@@ -1,4 +1,5 @@
 import _testenv  # noqa: F401
+from _helpers import UsersDbTestCase, make_mock_on
 import os
 import sqlite3
 import tempfile
@@ -29,15 +30,7 @@ from bot.storage.users_db import (
 )
 
 
-class TestMapFormatDB(unittest.IsolatedAsyncioTestCase):
-    async def asyncSetUp(self):
-        self.temp_dir = tempfile.TemporaryDirectory()
-        self.users_db_path = os.path.join(self.temp_dir.name, "test_users.db")
-        await init_users_db(self.users_db_path)
-
-    async def asyncTearDown(self):
-        self.temp_dir.cleanup()
-
+class TestMapFormatDB(UsersDbTestCase):
     async def test_default_map_format_for_new_user(self):
         settings = await get_user_settings(1001, self.users_db_path)
         self.assertEqual(settings.map_format, "interactive")
@@ -136,15 +129,7 @@ class TestMapFormatDB(unittest.IsolatedAsyncioTestCase):
             self.assertIn("Failed to add map_format column", mock_logger_warning.call_args[0][0])
 
 
-class TestTripSettingsDB(unittest.IsolatedAsyncioTestCase):
-    async def asyncSetUp(self):
-        self.temp_dir = tempfile.TemporaryDirectory()
-        self.users_db_path = os.path.join(self.temp_dir.name, "test_users.db")
-        await init_users_db(self.users_db_path)
-
-    async def asyncTearDown(self):
-        self.temp_dir.cleanup()
-
+class TestTripSettingsDB(UsersDbTestCase):
     async def test_default_trip_settings_for_new_user(self):
         settings = await get_user_settings(2001, self.users_db_path)
         self.assertIsNone(settings.trip_real_range_km)
@@ -222,15 +207,7 @@ class TestTripSettingsDB(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(user_778.trip_allowed_providers, [])
 
 
-class TestSettingsKeyboardsAndHandlers(unittest.IsolatedAsyncioTestCase):
-    async def asyncSetUp(self):
-        self.temp_dir = tempfile.TemporaryDirectory()
-        self.users_db_path = os.path.join(self.temp_dir.name, "test_users.db")
-        await init_users_db(self.users_db_path)
-
-    async def asyncTearDown(self):
-        self.temp_dir.cleanup()
-
+class TestSettingsKeyboardsAndHandlers(UsersDbTestCase):
     def test_settings_main_keyboard_has_map_format_button(self):
         kb = settings_main_keyboard()
         button_texts = [btn.text for row in kb for btn in row]
@@ -274,13 +251,7 @@ class TestSettingsKeyboardsAndHandlers(unittest.IsolatedAsyncioTestCase):
         mock_client = MagicMock()
         registered_handlers = []
 
-        def mock_on(event_builder):
-            def decorator(f):
-                registered_handlers.append((event_builder, f))
-                return f
-            return decorator
-
-        mock_client.on = mock_on
+        mock_client.on = make_mock_on(registered_handlers)
         register_settings_handlers(mock_client)
 
         cb_settings_handler = registered_handlers[0][1]
@@ -332,13 +303,7 @@ class TestSettingsKeyboardsAndHandlers(unittest.IsolatedAsyncioTestCase):
         mock_client = MagicMock()
         registered_handlers = []
 
-        def mock_on(event_builder):
-            def decorator(f):
-                registered_handlers.append((event_builder, f))
-                return f
-            return decorator
-
-        mock_client.on = mock_on
+        mock_client.on = make_mock_on(registered_handlers)
         register_settings_handlers(mock_client)
         cb_filter_handler = registered_handlers[1][1]
 

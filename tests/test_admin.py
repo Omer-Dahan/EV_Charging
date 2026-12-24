@@ -1,4 +1,5 @@
 import _testenv  # noqa: F401
+from _helpers import make_mock_on
 import os
 import sqlite3
 import tempfile
@@ -254,13 +255,7 @@ class TestAdminHandlerAuthorization(unittest.IsolatedAsyncioTestCase):
         mock_client = MagicMock()
         registered_handlers = []
 
-        def mock_on(event_builder):
-            def decorator(f):
-                registered_handlers.append((event_builder, f))
-                return f
-            return decorator
-
-        mock_client.on = mock_on
+        mock_client.on = make_mock_on(registered_handlers)
         register_handlers(mock_client)
 
         self.assertEqual(len(registered_handlers), 3)
@@ -412,13 +407,7 @@ class TestAdminAddStationWizard(unittest.IsolatedAsyncioTestCase):
         mock_client = MagicMock()
         registered_handlers = []
 
-        def mock_on(event_builder):
-            def decorator(f):
-                registered_handlers.append((event_builder, f))
-                return f
-            return decorator
-
-        mock_client.on = mock_on
+        mock_client.on = make_mock_on(registered_handlers)
         register_handlers(mock_client)
 
         cb_handler = registered_handlers[1][1]
@@ -563,13 +552,7 @@ class TestAdminAddStationWizard(unittest.IsolatedAsyncioTestCase):
         mock_client = MagicMock()
         registered_handlers = []
 
-        def mock_on(event_builder):
-            def decorator(f):
-                registered_handlers.append((event_builder, f))
-                return f
-            return decorator
-
-        mock_client.on = mock_on
+        mock_client.on = make_mock_on(registered_handlers)
         register_handlers(mock_client)
 
         cb_handler = registered_handlers[1][1]
@@ -645,13 +628,7 @@ class TestAdminAddStationWizard(unittest.IsolatedAsyncioTestCase):
         mock_client = MagicMock()
         registered_handlers = []
 
-        def mock_on(event_builder):
-            def decorator(f):
-                registered_handlers.append((event_builder, f))
-                return f
-            return decorator
-
-        mock_client.on = mock_on
+        mock_client.on = make_mock_on(registered_handlers)
         register_handlers(mock_client)
 
         cb_handler = registered_handlers[1][1]
@@ -742,13 +719,7 @@ class TestAdminAddStationWizard(unittest.IsolatedAsyncioTestCase):
         mock_client = MagicMock()
         registered_handlers = []
 
-        def mock_on(event_builder):
-            def decorator(f):
-                registered_handlers.append((event_builder, f))
-                return f
-            return decorator
-
-        mock_client.on = mock_on
+        mock_client.on = make_mock_on(registered_handlers)
         register_handlers(mock_client)
 
         cb_handler = registered_handlers[1][1]
