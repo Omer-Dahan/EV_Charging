@@ -54,3 +54,14 @@ npm install
 npm test
 npm run typecheck
 ```
+
+## Publishing data
+
+`tools/publish_stations.sh` exports the station file, uploads it to `ev-data/stations/current.json`, downloads it
+again and compares the two. It reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from
+`~/.config/cloudflare/ev-api.env` (override with `EV_API_ENV`) and needs `npm install` to have run in `worker/`.
+
+```sh
+tools/publish_stations.sh                          # export, upload, verify
+tools/publish_stations.sh --skip-export --dry-run  # check the current file only, no credentials needed
+```
