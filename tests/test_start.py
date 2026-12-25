@@ -4,6 +4,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -86,6 +87,7 @@ class TestStartHandler(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(TypeError):
                 await self.handle_start(event)
 
+    @unittest.skipUnless((Path(__file__).resolve().parent.parent / "data" / "ev_stations.db").exists(), "local station data not present")
     def test_site_count_and_search_hints_come_from_shared_sources(self):
         from bot.config import settings
         from bot.handlers import callbacks, location, trip_screens

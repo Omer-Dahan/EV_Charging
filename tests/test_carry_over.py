@@ -47,6 +47,7 @@ def simulate_rebuild(target: Path) -> None:
 
 
 class CarryOverTests(unittest.TestCase):
+    @unittest.skipUnless(LIVE.exists() and SHIPPED.exists(), "local station data not present")
     def test_rebuild_on_a_copy_keeps_hand_made_state(self):
         before = sha(LIVE)
         with tempfile.TemporaryDirectory() as tmp:

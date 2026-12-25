@@ -200,6 +200,7 @@ ELEVEN = ["Municipality Herzliya - Alterman Street, number 7 | Herzliya", "H. Ba
 
 
 class PatternRowsHeldTests(unittest.TestCase):
+    @unittest.skipUnless(LIVE.exists() and (ROOT / "webapp" / "stations.json").exists(), "local station data not present")
     def test_the_eleven_are_held_exported_and_waived(self):
         import json
         conn = sqlite3.connect(f"file:{LIVE}?mode=ro", uri=True)
@@ -216,6 +217,7 @@ class PatternRowsHeldTests(unittest.TestCase):
 
 
 class CurrentTableTests(unittest.TestCase):
+    @unittest.skipUnless(LIVE.exists(), "local station data not present")
     def test_current_table_has_no_unwaived_flagged_rows(self):
         conn = sqlite3.connect(f"file:{LIVE}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row

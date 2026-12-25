@@ -52,6 +52,7 @@ class BadDuplicateTests(unittest.TestCase):
                 row(2, "A", "Main 1", 32.5, 34.8, "cello,data_gov")]
         self.assertEqual(bd.find_bad_duplicates(rows), [])
 
+    @unittest.skipUnless(LIVE.exists() and SHIPPED.exists(), "local station data not present")
     def test_the_two_reported_rows_are_gone(self):
         conn = sqlite3.connect(f"file:{LIVE}?mode=ro", uri=True)
         left = conn.execute("SELECT id FROM locations WHERE id IN (3283, 3284)").fetchall()

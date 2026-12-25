@@ -103,6 +103,7 @@ class UnlocatedTests(unittest.TestCase):
         rep = unlocated_stations.resolve(self.conn, {q: self._hit("חיפה", 32.95, 34.99)}, centers)
         self.assertNotIn(9, [r["id"] for r in rep["resolved"]])
 
+    @unittest.skipUnless((ROOT / "webapp" / "stations.json").exists(), "local station data not present")
     def test_live_export_has_no_row_without_coordinates(self):
         stations = json.loads((ROOT / "webapp" / "stations.json").read_text(encoding="utf-8"))
         self.assertTrue(all(s["lat"] is not None and s["lng"] is not None for s in stations))
