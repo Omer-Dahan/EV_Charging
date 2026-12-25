@@ -3,9 +3,6 @@
 A Cloudflare Worker that serves the station data to the Android app. A caller first gets a session, either by
 passing a Play Integrity check or with a trial key, and then downloads the stations with it.
 
-Status: the signed nonce, the signed session and the verdict rule are in place. The routes below are not wired up
-yet; every request currently gets a 404.
-
 ## Endpoints
 
 ```
@@ -15,6 +12,7 @@ POST /v2/attest         {token, nonce, installId} -> 200 {session, exp} | 400 | 
 POST /v2/trial-session  {key, installId} -> 200 {session, exp} | 403 {error:"trial"} | 429
 GET  /v2/stations       Authorization: Bearer <session>, optional If-None-Match
                         -> 200 body + ETag | 304 + ETag | 401 {error:"session"} | 429 with Retry-After | 503
+Unknown paths get 404, a wrong method 405, an unexpected error 500. A refused caller token is the reason `bad_token`.
 Sessions last 7 days (trial sessions 1 day). exp is in unix seconds. installId matches ^[A-Za-z0-9_-]{22}$.
 ```
 
