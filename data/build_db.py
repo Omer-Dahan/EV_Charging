@@ -1197,6 +1197,393 @@ def fetch_zen() -> List[Dict[str, Any]]:
 
 
 # ==============================================================================
+# Sources 10-11: public station directories (chashmalink.com, charging-israel.com)
+# ==============================================================================
+# Both are small Israeli sites, so each run makes at most two plain GETs per
+# site, checks robots.txt first, and reuses a fresh local copy of the payload
+# instead of asking again within DIRECTORY_CACHE_TTL.
+
+DATA_DIR = os.path.dirname(os.path.abspath(__file__))
+DIRECTORY_CACHE_TTL = 12 * 3600
+DIRECTORY_SOURCES = ("chashmalink", "charging_israel")
+CHASHMALINK_URL = "https://www.chashmalink.com/ev-charging-map"
+CHARGING_ISRAEL_MAP_URL = "https://charging-israel.com/map"
+
+# Why records were dropped by the last directory fetch, per source.
+DIRECTORY_SKIPS: Dict[str, Dict[str, int]] = {}
+
+# Operator spellings used by the directories -> a name provider_names knows.
+_DIRECTORY_OPERATORS: Dict[str, Optional[str]] = {
+    "afcon": "AfconEv",
+    "paz": "Yellow",
+    "sonol": "SonolEvi",
+    "seven": "SevenEv",
+    "evplug": "ShayCohen",
+    "lishatech": "Lishatech",
+    "scala": "ScalaEv",
+    "zen": "ZenEv",
+    "elinta": "Elinta Charge",
+    "milgam": "Milgam",
+    "tesla": "Tesla",
+    "unknownoperator": None,
+    "businessowneratlocation": None,
+    "other": None,
+}
+
+# Connector labels from either site -> our (standard, powerType).
+_DIRECTORY_CONNECTORS = (
+    ("ccs", ("CCS2_COMBO", "DC")),
+    ("chademo", ("CHADEMO", "DC")),
+    ("nacs", ("TESLA", "DC")),
+    ("tesla", ("TESLA", "DC")),
+    ("type1", ("TYPE1", "AC")),
+    ("j1772", ("TYPE1", "AC")),
+    ("type2", ("TYPE2", "AC")),
+)
+
+_PUBLIC_ACCESS = {"", "public", "yes", "permissive", "destination"}
+
+
+def directory_operator(raw: Optional[str]) -> Optional[str]:
+    """Canonical operator name for a directory record, via provider_names."""
+    import provider_names
+    text = re.sub(r"\((?:il|israel|tesla-only charging)\)", "", (raw or ""), flags=re.I).strip()
+    key = _dedup_key(text)
+    if not key:
+        return None
+    if key in _DIRECTORY_OPERATORS:
+        text = _DIRECTORY_OPERATORS[key]
+        if text is None:
+            return None
+    return provider_names.display_name(None, text)
+
+
+def directory_connector(label: Optional[str], kw: Any) -> Optional[Dict[str, Any]]:
+    key = _dedup_key(label)
+    for marker, (std, ptype) in _DIRECTORY_CONNECTORS:
+        if marker in key:
+            try:
+                power = float(kw) if kw is not None else None
+            except (TypeError, ValueError):
+                power = None
+            return {"standard": std, "powerType": ptype, "maxPower": power}
+    return None
+
+
+def is_private_record(name: Optional[str], address: Optional[str] = None,
+                      access: Optional[str] = None) -> bool:
+    """A private/home (or test) charger: restricted access or a marker in its name."""
+    import junk_rows
+    if (access or "").strip().lower() not in _PUBLIC_ACCESS:
+        return True
+    return bool(junk_rows.junk_name_marker(name) or junk_rows.junk_name_marker(address))
+
+
+def _directory_cache_path(source: str) -> str:
+    return os.path.join(DATA_DIR, f"{source}_cache.json")
+
+
+def _read_directory_cache(source: str, max_age: Optional[float]) -> Optional[List[Dict[str, Any]]]:
+    path = _directory_cache_path(source)
+    try:
+        if max_age is not None and time.time() - os.path.getmtime(path) > max_age:
+            return None
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _write_directory_cache(source: str, raw: List[Dict[str, Any]]) -> None:
+    path = _directory_cache_path(source)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(raw, f, ensure_ascii=False)
+    os.replace(path + ".tmp", path)
+
+
+def _robots_allows(source: str, url: str, agent: str) -> bool:
+    import urllib.robotparser
+    parts = urllib.parse.urlsplit(url)
+    robots_url = f"{parts.scheme}://{parts.netloc}/robots.txt"
+    rp = urllib.robotparser.RobotFileParser()
+    try:
+        req = urllib.request.Request(robots_url, headers={"User-Agent": agent})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            rp.parse(resp.read().decode("utf-8", "replace").splitlines())
+    except urllib.error.HTTPError as e:
+        if 400 <= e.code < 500:
+            return True  # no robots.txt: everything is allowed
+        raise SourceFailure(source, f"robots.txt unreachable: {e}") from e
+    except Exception as e:
+        raise SourceFailure(source, f"robots.txt unreachable: {e}") from e
+    return rp.can_fetch(agent, url)
+
+
+def _polite_get(source: str, url: str) -> str:
+    """One GET that honours robots.txt, with the usual three tries."""
+    agent = USER_AGENTS[0]
+    if not _robots_allows(source, url, agent):
+        raise SourceFailure(source, f"robots.txt disallows {url}")
+    last: Optional[Exception] = None
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": agent})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return resp.read().decode("utf-8")
+        except Exception as e:
+            last = e
+            print(f"  אזהרה: ניסיון {attempt + 1} נכשל ({e}). מנסה שוב...")
+            time.sleep(2 * (attempt + 1))
+    raise SourceFailure(source, f"request failed: {last}")
+
+
+def parse_chashmalink_html(html: str) -> List[Dict[str, Any]]:
+    """The station list embedded in the map page's Next.js flight data."""
+    chunks = re.findall(r'self\.__next_f\.push\(\[1,"(.*?)"\]\)</script>', html, re.S)
+    text = "".join(json.loads('"' + c + '"') for c in chunks)
+    start = text.find('"stations":[')
+    if start < 0:
+        raise SourceFailure("chashmalink", "no station list in the map page")
+    start += len('"stations":')
+    stations, _ = json.JSONDecoder().raw_decode(text, start)
+    return [s for s in stations if isinstance(s, dict)]
+
+
+def parse_charging_israel_map(html: str) -> str:
+    """The stations.json URL the map page loads (it carries a version token)."""
+    m = re.search(r'var CIMAP = \{"data":"([^"]+)"', html)
+    if not m:
+        raise SourceFailure("charging_israel", "no data URL in the map page")
+    return m.group(1).replace("\\/", "/")
+
+
+def _unique_connectors(conns: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for c in conns:
+        if c not in out:
+            out.append(c)
+    return out
+
+
+def _skip(stats: Dict[str, int], reason: str) -> None:
+    stats[reason] = stats.get(reason, 0) + 1
+
+
+def _coords(lat: Any, lng: Any) -> Tuple[Optional[float], Optional[float]]:
+    try:
+        return float(lat), float(lng)
+    except (TypeError, ValueError):
+        return None, None
+
+
+def normalize_chashmalink(raw: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
+    stats: Dict[str, int] = {}
+    out: List[Dict[str, Any]] = []
+    for s in raw:
+        name = strip_price_prefix((s.get("name") or "").strip()) or None
+        address = (s.get("address") or "").strip() or None
+        lat, lng = _coords(s.get("lat"), s.get("lng"))
+        if is_private_record(name, address):
+            _skip(stats, "private")
+            continue
+        if s.get("isOperational") is False:
+            _skip(stats, "not_operational")
+            continue
+        if lat is None or lng is None:
+            _skip(stats, "no_coords")
+            continue
+        town = s.get("town")
+        city = normalize_city(town if isinstance(town, str) and not town.startswith("$") else None)
+        conns = [c for c in (directory_connector(x.get("type"), x.get("powerKw"))
+                             for x in s.get("connections") or [] if isinstance(x, dict)) if c]
+        count = sum(int(x.get("quantity") or 1) for x in s.get("connections") or [] if isinstance(x, dict))
+        out.append({
+            "name": name, "address": address, "city": city, "lat": lat, "lng": lng,
+            "operator": directory_operator(s.get("operator")),
+            "connectors": _unique_connectors(conns), "count_total": count or None,
+        })
+    return out, stats
+
+
+def normalize_charging_israel(raw: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
+    stats: Dict[str, int] = {}
+    out: List[Dict[str, Any]] = []
+    for s in raw:
+        name = strip_price_prefix((s.get("name") or "").strip()) or None
+        address = (s.get("addr") or "").strip() or None
+        lat, lng = _coords(s.get("lat"), s.get("lng"))
+        if is_private_record(name, address, s.get("access")):
+            _skip(stats, "private")
+            continue
+        if s.get("down"):
+            _skip(stats, "not_operational")
+            continue
+        if s.get("approx"):
+            # Their own geocode of a data.gov.il row (we already read that
+            # registry); the position is a street or house guess.
+            _skip(stats, "approx_position")
+            continue
+        if lat is None or lng is None:
+            _skip(stats, "no_coords")
+            continue
+        conns = [c for c in (directory_connector(x.get("t"), x.get("kw"))
+                             for x in s.get("conns") or [] if isinstance(x, dict)) if c]
+        out.append({
+            "name": name, "address": address, "city": normalize_city(s.get("city")),
+            "lat": lat, "lng": lng, "operator": directory_operator(s.get("op")),
+            "connectors": _unique_connectors(conns), "count_total": s.get("points") or None,
+        })
+    return out, stats
+
+
+def _fetch_directory(source: str, download, normalize) -> List[Dict[str, Any]]:
+    raw = _read_directory_cache(source, DIRECTORY_CACHE_TTL)
+    if raw is None:
+        raw = download()
+        _write_directory_cache(source, raw)
+        print(f"  התקבלו {len(raw)} רשומות מ-{source}")
+    else:
+        print(f"  {source}: משתמש בעותק מקומי טרי ({len(raw)} רשומות)")
+    records, stats = normalize(raw)
+    stats["yielded"] = len(raw)
+    DIRECTORY_SKIPS[source] = stats
+    return records
+
+
+def fetch_chashmalink() -> List[Dict[str, Any]]:
+    """Public chargers listed on chashmalink.com's map page (no /api/ calls: robots.txt)."""
+    print("[10/11] מוריד נתונים מ-chashmalink.com...")
+    return _fetch_directory(
+        "chashmalink",
+        lambda: parse_chashmalink_html(_polite_get("chashmalink", CHASHMALINK_URL)),
+        normalize_chashmalink)
+
+
+def fetch_charging_israel() -> List[Dict[str, Any]]:
+    """Public chargers from charging-israel.com's map (charging-israel.co.il does not resolve)."""
+    print("[11/11] מוריד נתונים מ-charging-israel.com...")
+
+    def download() -> List[Dict[str, Any]]:
+        data_url = parse_charging_israel_map(_polite_get("charging_israel", CHARGING_ISRAEL_MAP_URL))
+        time.sleep(1)
+        body = json.loads(_polite_get("charging_israel", data_url))
+        check_response_body("charging_israel", body)
+        stations = body.get("stations") if isinstance(body, dict) else None
+        if not isinstance(stations, list):
+            raise SourceFailure("charging_israel", "stations.json has no station list")
+        return stations
+
+    return _fetch_directory("charging_israel", download, normalize_charging_israel)
+
+
+DIRECTORY_FETCHERS = {"chashmalink": fetch_chashmalink, "charging_israel": fetch_charging_israel}
+
+
+def _load_match_index(rows: List[Tuple[Any, ...]]):
+    spatial = SpatialGrid(cell_size_deg=0.01)
+    names: Dict[str, List[int]] = {}
+    coords: Dict[int, Tuple[float, float]] = {}
+    for lid, name, address, lat, lng in rows:
+        if lat is not None and lng is not None:
+            spatial.insert(lid, lat, lng)
+            coords[lid] = (lat, lng)
+        nn = normalize_text(name)
+        if nn:
+            names.setdefault(nn, []).append(lid)
+        na = normalize_text(address)
+        if na and na != nn:
+            names.setdefault(na, []).append(lid)
+    return spatial, names, coords
+
+
+def fold_directory_sources(db_path: str = DB_PATH,
+                           fetchers: Optional[Dict[str, Any]] = None) -> Dict[str, Dict[str, int]]:
+    """Fold the directory sources into an existing database, in place.
+
+    Unlike build_database this never drops anything: a record that matches a
+    station (same matcher as the rebuild) only adds its source tag and any
+    connectors the station lacked; an unmatched one is inserted. Records near
+    a hand-removed or foreign station are skipped, so a re-run is idempotent.
+    """
+    import carry_over
+    import provider_names
+    fetchers = fetchers or DIRECTORY_FETCHERS
+    failures: Dict[str, str] = {}
+    fetched = {name: run_source(name, fn, failures) for name, fn in fetchers.items()}
+
+    conn = sqlite3.connect(db_path)
+    cur = conn.cursor()
+    rows = cur.execute("SELECT id, name, address, lat, lng, sources, connectors FROM locations").fetchall()
+    spatial, names, coords = _load_match_index([r[:5] for r in rows])
+    orig_sources = {r[0]: [s for s in (r[5] or "").split(",") if s] for r in rows}
+    orig_conns = {r[0]: json.loads(r[6] or "[]") for r in rows}
+    loc_sources = {lid: set(v) for lid, v in orig_sources.items()}
+    loc_conns = {lid: list(v) for lid, v in orig_conns.items()}
+
+    try:
+        with open(carry_over.REMOVED_PATH, encoding="utf-8") as f:
+            removed = json.load(f)
+    except (OSError, ValueError):
+        removed = []
+    r_spatial, r_names, r_coords = _load_match_index(
+        [(i, r.get("name"), r.get("address"), r.get("lat"), r.get("lng")) for i, r in enumerate(removed)])
+
+    now_iso = datetime.now().isoformat()
+    report: Dict[str, Dict[str, int]] = {}
+    for source, records in fetched.items():
+        stats = dict(DIRECTORY_SKIPS.get(source, {}))
+        keep = []
+        for st in records or []:
+            if carry_over.is_foreign(st):
+                _skip(stats, "foreign")
+                continue
+            args = (st["lat"], st["lng"], strip_price_prefix(st.get("name")), st.get("address"))
+            if (find_matching_location_id(*args, spatial, names, coords) is None
+                    and find_matching_location_id(*args, r_spatial, r_names, r_coords) is not None):
+                _skip(stats, "removed_by_hand")
+                continue
+            keep.append(st)
+        first_new = (cur.execute("SELECT COALESCE(MAX(id), 0) FROM locations").fetchone()[0]
+                     if keep else 0)
+        merged, inserted = merge_source_generic(
+            cur, keep, source, spatial, names, coords, loc_sources, loc_conns, now_iso)
+        for lid, pname, city in cur.execute(
+                "SELECT id, provider_name, city FROM locations WHERE id > ?", (first_new,)).fetchall():
+            cur.execute("UPDATE locations SET provider_name = ?, city = ? WHERE id = ?",
+                        (provider_names.display_name(None, pname), normalize_city(city), lid))
+        stats.update({"merged": merged, "new": inserted})
+        report[source] = stats
+
+    # Matched pre-existing rows: append the new tags, and take merged connectors
+    # only when they keep every connector the row already had.
+    for lid in loc_sources.keys() - orig_sources.keys():
+        tags = ",".join(s for s in DIRECTORY_SOURCES if s in loc_sources[lid])
+        cur.execute("UPDATE locations SET sources = ?, connectors = ? WHERE id = ?",
+                    (tags, json.dumps(loc_conns[lid], ensure_ascii=False), lid))
+    for lid, before in orig_sources.items():
+        added = [s for s in DIRECTORY_SOURCES if s in loc_sources[lid] and s not in before]
+        conns = loc_conns[lid]
+        if not all(c in conns for c in orig_conns[lid]):
+            conns = orig_conns[lid]
+        if added or conns != orig_conns[lid]:
+            cur.execute("UPDATE locations SET sources = ?, connectors = ? WHERE id = ?",
+                        (",".join(before + added), json.dumps(conns, ensure_ascii=False), lid))
+    conn.commit()
+    conn.close()
+
+    previous = load_counts()
+    counts = {k: len(v or []) for k, v in fetched.items()}
+    lines, failed = evaluate(counts, previous, failures)
+    print("\nSource health (this run vs previous):")
+    for line in lines:
+        print(line)
+    previous.update({k: (previous.get(k, 0) if k in failed else v) for k, v in counts.items()})
+    save_counts(previous)
+    return report
+
+
+# ==============================================================================
 # Database Schema & Initialization
 # ==============================================================================
 
@@ -1268,6 +1655,10 @@ def build_database(db_path: str = DB_PATH) -> None:
     source_failures: Dict[str, str] = {}
     afcon_stations = run_source("afcon", fetch_afcon, source_failures) or []
     zen_stations = fetch_zen()
+    directory_stations = {
+        name: run_source(name, fn, source_failures) or []
+        for name, fn in DIRECTORY_FETCHERS.items()
+    }
 
     # 2. Connect to database and clear/create tables
     conn = sqlite3.connect(db_path)
@@ -1672,12 +2063,25 @@ def build_database(db_path: str = DB_PATH) -> None:
     conn.commit()
     print(f"  ✓ Zen Energy: {zen_matched} הוצלבו עם אתר קיים, {zen_unique_inserted} אתרים ייחודיים נוספו")
 
+    # --------------------------------------------------------------------------
+    # Step I2: Merge the public directories (chashmalink.com, charging-israel.com)
+    # --------------------------------------------------------------------------
+    for name, records in directory_stations.items():
+        print(f"\n[I2] ממזג נתונים מ-{name}...")
+        d_matched, d_inserted = merge_source_generic(
+            cur, records, name,
+            spatial_index, norm_name_to_ids, location_coords,
+            location_sources, location_connectors, now_iso,
+        )
+        conn.commit()
+        print(f"  ✓ {name}: {d_matched} הוצלבו עם אתר קיים, {d_inserted} אתרים ייחודיים נוספו")
+
     # Update sources, connectors, and is_gov_official across all locations
     print("\n🔄 מעדכן עמודות sources, connectors ו-is_gov_official...")
     update_batch = []
     source_order = [
         "cello", "auto_coil", "evm", "data_gov", "paz",
-        "interev", "tesla", "afcon", "zen",
+        "interev", "tesla", "afcon", "zen", *DIRECTORY_SOURCES,
     ]
     for lid, src_set in location_sources.items():
         ordered_sources = [s for s in source_order if s in src_set]
@@ -1729,6 +2133,7 @@ def build_database(db_path: str = DB_PATH) -> None:
         "paz": len(paz_stations), "interev": len(interev_stations),
         "tesla": len(tesla_stations), "afcon": len(afcon_stations),
         "zen": len(zen_stations),
+        **{name: len(records) for name, records in directory_stations.items()},
     }
     report, failed_sources = evaluate(source_counts, previous_counts, source_failures)
     print("\nSource health (this run vs previous):")
@@ -1749,7 +2154,7 @@ def update_metadata(conn: sqlite3.Connection, stats: Dict[str, Any]) -> None:
         ("build_time", datetime.now().isoformat()),
         ("version", "2.1"),
         ("primary_source", "CelloCharge (Ministry of Energy)"),
-        ("sources_list", "cello, auto_coil, evm, data_gov, paz, interev, tesla, afcon, zen"),
+        ("sources_list", "cello, auto_coil, evm, data_gov, paz, interev, tesla, afcon, zen, chashmalink, charging_israel"),
         ("total_locations", str(stats.get("total", 0))),
         ("cello_locations", str(stats.get("cello_count", 0))),
         ("auto_coil_unique", str(stats.get("auto_unique", 0))),
@@ -1964,6 +2369,11 @@ def _print_sample(row: Tuple[Any, ...]) -> None:
 
 
 def main() -> None:
+    if "--fold-directories" in sys.argv[1:]:
+        # In-place and additive: back up ev_stations.db before running this.
+        for source, stats in fold_directory_sources().items():
+            print(f"  {source}: " + ", ".join(f"{k} {v}" for k, v in sorted(stats.items())))
+        return
     # A plain rebuild would destroy hand-made state; go through the safe path.
     from carry_over import rebuild_safely
     rebuild_safely()

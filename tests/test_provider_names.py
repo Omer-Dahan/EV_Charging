@@ -66,7 +66,8 @@ class ProviderIdDrivesNameTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "stations.json"
             export_stations.export(LIVE_DB, out)
-            exported = {s["p"] for s in json.loads(out.read_text(encoding="utf-8"))}
+            # A station with no known operator exports p="" (the app filters it out).
+            exported = {s["p"] for s in json.loads(out.read_text(encoding="utf-8")) if s["p"]}
         con = sqlite3.connect(LIVE_DB)
         in_table = {n for n, _ in provider_names.operator_counts(con)}
         raw_ids = {p for p, in con.execute("SELECT DISTINCT provider_id FROM locations") if p}

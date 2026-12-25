@@ -1,0 +1,153 @@
+{
+ "v": 1,
+ "updated": "2026-12-25T12:40:01+00:00",
+ "count": 4,
+ "approx": 116,
+ "merged": 58,
+ "sources": {
+  "ocm": {
+   "fetched": "2026-12-25T12:40:01+00:00",
+   "via": "github-export",
+   "ok": true
+  },
+  "osm": {
+   "fetched": "2026-12-25T12:40:01+00:00",
+   "via": "overpass-api.de",
+   "ok": true
+  }
+ },
+ "stations": [
+  {
+   "id": "ocm-133375",
+   "src": [
+    "ocm"
+   ],
+   "lat": 29.565597,
+   "lng": 34.960577,
+   "name": "BIG Mall Eilat",
+   "addr": "Ha-Satat Street 20, Eilat",
+   "op": "afcon",
+   "conns": [
+    {
+     "t": "ccs2",
+     "kw": null,
+     "n": 1
+    },
+    {
+     "t": "chademo",
+     "kw": null,
+     "n": 1
+    }
+   ],
+   "points": 1,
+   "fee": "paid",
+   "access": "public",
+   "down": false,
+   "ver": "2021-06-27",
+   "lic": {
+    "ocm": "CC BY 4.0"
+   },
+   "ref": {
+    "ocm": 133375
+   },
+   "city": "אילת",
+   "cslug": "eilat",
+   "types": [
+    "ccs2",
+    "chademo"
+   ],
+   "cls": "dc",
+   "costOld": "2021",
+   "first": "2026-12-22"
+  },
+  {
+   "id": "osm-n10031892984",
+   "src": [
+    "osm"
+   ],
+   "lat": 32.702642,
+   "lng": 35.311617,
+   "name": "Tesla Destination Charger",
+   "op": "tesla",
+   "conns": [
+    {
+     "t": "type2",
+     "kw": null,
+     "n": 2
+    }
+   ],
+   "points": 2,
+   "access": "public",
+   "down": false,
+   "edited": "2022-09-17",
+   "lic": {
+    "osm": "ODbL"
+   },
+   "ref": {
+    "osm": "node/10031892984"
+   },
+   "dest": true,
+   "city": "נוף הגליל",
+   "cslug": "nof-hagalil",
+   "types": [
+    "type2"
+   ],
+   "cls": "ac",
+   "first": "2026-12-22"
+  },
+  {
+   "id": "gov-01da695f6f",
+   "lat": 32.007564,
+   "lng": 34.799167,
+   "name": "מרכז עזריאלי חולון",
+   "addr": "הרוקמים 26, חולון",
+   "op": "sonol",
+   "points": 15,
+   "fastN": 2,
+   "slowN": 13,
+   "approx": "house",
+   "src": [
+    "gov"
+   ],
+   "lic": {
+    "gov": "CC BY",
+    "geo": "ODbL"
+   },
+   "ref": {
+    "geo": "way/605059109"
+   },
+   "ver": "2025-11-13",
+   "city": "חולון",
+   "cslug": "holon",
+   "cls": "dc",
+   "first": "2026-12-22"
+  },
+  {
+   "id": "gov-03b486e15e",
+   "lat": 32.145975,
+   "lng": 34.840223,
+   "name": "גד 3 רמת השרון - חניון",
+   "addr": "גד 3, רמת השרון",
+   "op": "afcon",
+   "points": 2,
+   "fastN": 0,
+   "slowN": 2,
+   "approx": "house",
+   "src": [
+    "gov"
+   ],
+   "lic": {
+    "gov": "CC BY",
+    "geo": "ODbL"
+   },
+   "ref": {
+    "geo": "way/406066596"
+   },
+   "ver": "2025-11-13",
+   "city": "רמת השרון",
+   "cslug": "ramat-hasharon",
+   "cls": "ac",
+   "first": "2026-12-22"
+  }
+ ]
+}
