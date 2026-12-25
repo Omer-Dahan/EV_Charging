@@ -70,3 +70,8 @@ data/*.bak
 data/location_audit_report_test.md
 .agent-progress.md
 data/manual_stations.json
+
+!worker/package.json
+!worker/package-lock.json
+worker/.dev.vars
+.wrangler/

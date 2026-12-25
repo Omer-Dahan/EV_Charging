@@ -1,0 +1,14 @@
+{
+  "name": "ev-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.0.0",
+    "typescript": "^5.9.0",
+    "wrangler": "4.177.0"
+  }
+}
