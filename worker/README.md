@@ -65,3 +65,15 @@ again and compares the two. It reads `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCO
 tools/publish_stations.sh                          # export, upload, verify
 tools/publish_stations.sh --skip-export --dry-run  # check the current file only, no credentials needed
 ```
+
+## Deployment
+
+Deployed to `https://ev-api.bubbleindex.us.kg` on 2026-12-27. The rate limiter is active: both `[[ratelimits]]`
+bindings were accepted. It is approximate; in the live check, 429 arrived after 7 stations calls in a minute against a
+limit of 6.
+
+Two weeks after a release, check who gets in and why the rest are refused:
+
+```sh
+npx wrangler d1 execute ev-api --remote --command "SELECT name, SUM(n) FROM daily_counter WHERE name LIKE 'ok|%' OR name LIKE 'no|%' GROUP BY name ORDER BY 2 DESC"
+```

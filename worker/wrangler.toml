@@ -15,7 +15,7 @@ bucket_name = "ev-data"
 [[d1_databases]]
 binding = "DB"
 database_name = "ev-api"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "f07d049e-d89e-44a3-babb-42bca2d70845"
 migrations_dir = "migrations"
 
 [[ratelimits]]
@@ -37,4 +37,4 @@ enabled = true
 
 [vars]
 PACKAGE_NAME = "com.omerdahan.evcharging"
-PLAY_CERT_SHA256 = ""
+PLAY_CERT_SHA256 = "7D:07:C8:FE:6C:8B:A5:7B:5B:B4:40:BC:74:A4:41:D6:40:47:3A:0E:B7:F9:E2:C8:EC:FA:20:5E:CD:1F:9A:93,6E:3F:3A:3A:68:53:F4:78:FD:9E:E4:BD:97:33:64:11:0F:E2:41:02:97:A3:B5:18:0F:68:E8:8F:66:09:68:A2,94:54:7F:94:C2:8F:01:34:3F:D6:4E:1F:45:17:9D:C0:2E:70:F5:3B:9B:0F:1A:61:81:8F:55:C9:E0:C2:9E:6F"
