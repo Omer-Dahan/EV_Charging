@@ -1,7 +1,8 @@
 # ev-api
 
 A Cloudflare Worker that serves the station data to the Android app. A caller first gets a session, either by
-passing a Play Integrity check or with a trial key, and then downloads the stations with it.
+passing a Play Integrity check, with a trial key or with Telegram
+Mini App `initData`, and then downloads the stations with it.
 
 ## Endpoints
 
@@ -10,11 +11,26 @@ POST /v2/challenge      -> 200 {nonce, exp}
 POST /v2/attest         {token, nonce, installId} -> 200 {session, exp} | 400 | 401 {error:"nonce"}
                         | 403 {error:"rejected", reason} | 429 | 503 {error:"busy"} with Retry-After
 POST /v2/trial-session  {key, installId} -> 200 {session, exp} | 403 {error:"trial"} | 429
+POST /v2/tg-session     {initData} -> 200 {session, exp} | 401 {error:"initdata"} | 429
 GET  /v2/stations       Authorization: Bearer <session>, optional If-None-Match
                         -> 200 body + ETag | 304 + ETag | 401 {error:"session"} | 429 with Retry-After | 503
 Unknown paths get 404, a wrong method 405, an unexpected error 500. A refused caller token is the reason `bad_token`.
-Sessions last 7 days (trial sessions 1 day). exp is in unix seconds. installId matches ^[A-Za-z0-9_-]{22}$.
+Sessions last 7 days (trial and Telegram sessions 1 day). exp is in unix seconds. installId matches ^[A-Za-z0-9_-]{22}$.
 ```
+
+## Telegram
+
+`initData` is checked against `TG_BOT_TOKEN` as described in https://core.telegram.org/bots/webapps . A match with or
+without the `signature` field is accepted. `auth_date` may be at most 1 hour old and 1 minute in the future, and `user`
+needs a numeric `id`. The session subject is `tg:<id>`; the Worker does not log or store the id. Without
+`TG_BOT_TOKEN` every call is 401.
+
+## CORS
+
+`/v2/tg-session` and `/v2/stations` only, for the origin `https://omer-dahan.github.io`: every answer, errors
+included, carries `Access-Control-Allow-Origin`, `Vary: Origin` and `Access-Control-Expose-Headers: ETag`. `OPTIONS`
+answers 204 and allows `GET, POST` with `authorization, content-type, if-none-match` for a day. Other origins get no
+CORS headers.
 
 ## Verdict
 

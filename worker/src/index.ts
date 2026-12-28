@@ -4,6 +4,7 @@ import { check, issue, requestHash } from "./challenge.ts";
 import { count } from "./counter.ts";
 import { decode } from "./google.ts";
 import { sign, verify } from "./session.ts";
+import { verifyInitData } from "./telegram.ts";
 import { findKeyId, isActive } from "./trial.ts";
 import { accept, signals, type Reason, type TokenPayload } from "./verdict.ts";
 
@@ -28,6 +29,7 @@ const DECODE_DAILY_CAP = 9500;
 const HOURLY_REJECT_ALERT = 51;
 const TRIAL_DAILY_DOWNLOADS = 20;
 const STATIONS_KEY = "stations/current.json";
+const PAGE_ORIGIN = "https://omer-dahan.github.io";
 
 const unixNow = () => Math.floor(Date.now() / 1000);
 
@@ -72,9 +74,9 @@ async function readJson(request: Request): Promise<Record<string, unknown> | nul
 const isInstallId = (value: unknown): value is string =>
   typeof value === "string" && /^[A-Za-z0-9_-]{22}$/.test(value);
 
-async function session(env: Env, installId: string, now: number, ttl: number, extra: { vc?: number; tk?: string }) {
+async function session(env: Env, sub: string, now: number, ttl: number, extra: { vc?: number; tk?: string }) {
   const exp = now + ttl;
-  const claims = { v: 1 as const, sub: `iid:${installId}`, iat: now, exp, ...extra };
+  const claims = { v: 1 as const, sub, iat: now, exp, ...extra };
   return Response.json({ session: await sign(env.SESSION_HMAC_KEY, claims), exp });
 }
 
@@ -125,7 +127,7 @@ async function attest(request: Request, env: Env, ctx: ExecutionContext): Promis
   });
   if (!verdict.ok) return reject(env, ctx, verdict.reason, now);
   await countAccepted(env, decoded.payload, now);
-  return session(env, installId, now, SESSION_SECONDS, { vc: verdict.vc });
+  return session(env, `iid:${installId}`, now, SESSION_SECONDS, { vc: verdict.vc });
 }
 
 async function trialSession(request: Request, env: Env): Promise<Response> {
@@ -135,7 +137,16 @@ async function trialSession(request: Request, env: Env): Promise<Response> {
   if (typeof key !== "string" || !isInstallId(installId)) return error(400, "bad_request");
   const id = await findKeyId(env.TRIAL_KEYS, key);
   if (id === null) return error(403, "trial");
-  return session(env, installId, unixNow(), DAY_SECONDS, { tk: id });
+  return session(env, `iid:${installId}`, unixNow(), DAY_SECONDS, { tk: id });
+}
+
+async function tgSession(request: Request, env: Env): Promise<Response> {
+  if (!(await allowed(env.RL_ATTEST, clientIp(request)))) return tooMany(60);
+  const initData = (await readJson(request))?.initData;
+  const now = unixNow();
+  const id = typeof initData === "string" ? await verifyInitData(initData, env.TG_BOT_TOKEN ?? "", now) : null;
+  if (id === null) return error(401, "initdata");
+  return session(env, `tg:${id}`, now, DAY_SECONDS, {});
 }
 
 async function stations(request: Request, env: Env): Promise<Response> {
@@ -171,24 +182,52 @@ async function stations(request: Request, env: Env): Promise<Response> {
 
 type Handler = (request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>;
 
-const ROUTES = new Map<string, { method: string; handle: Handler }>([
+interface Route {
+  method: string;
+  handle: Handler;
+  /** The web page may call it from PAGE_ORIGIN. */
+  cors?: boolean;
+}
+
+const ROUTES = new Map<string, Route>([
   ["/v2/challenge", { method: "POST", handle: challenge }],
   ["/v2/attest", { method: "POST", handle: attest }],
   ["/v2/trial-session", { method: "POST", handle: trialSession }],
-  ["/v2/stations", { method: "GET", handle: stations }],
+  ["/v2/tg-session", { method: "POST", handle: tgSession, cors: true }],
+  ["/v2/stations", { method: "GET", handle: stations, cors: true }],
 ]);
+
+const PREFLIGHT_HEADERS = {
+  "Access-Control-Allow-Methods": "GET, POST",
+  "Access-Control-Allow-Headers": "authorization, content-type, if-none-match",
+  "Access-Control-Max-Age": "86400",
+};
+
+async function dispatch(route: Route, request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  if (request.method !== route.method) return error(405, "method", {}, { Allow: route.method });
+  try {
+    return await route.handle(request, env, ctx);
+  } catch (thrown) {
+    // Only the error class: a message could quote request data.
+    console.error(`unexpected ${thrown instanceof Error ? thrown.name : "error"}`);
+    return error(500, "internal");
+  }
+}
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const route = ROUTES.get(new URL(request.url).pathname);
     if (!route) return error(404, "not_found");
-    if (request.method !== route.method) return error(405, "method", {}, { Allow: route.method });
-    try {
-      return await route.handle(request, env, ctx);
-    } catch (thrown) {
-      // Only the error class: a message could quote request data.
-      console.error(`unexpected ${thrown instanceof Error ? thrown.name : "error"}`);
-      return error(500, "internal");
+    const cors = route.cors === true && request.headers.get("Origin") === PAGE_ORIGIN;
+    const response =
+      cors && request.method === "OPTIONS"
+        ? new Response(null, { status: 204, headers: PREFLIGHT_HEADERS })
+        : await dispatch(route, request, env, ctx);
+    if (cors) {
+      response.headers.set("Access-Control-Allow-Origin", PAGE_ORIGIN);
+      response.headers.set("Access-Control-Expose-Headers", "ETag");
+      response.headers.append("Vary", "Origin");
     }
+    return response;
   },
 };

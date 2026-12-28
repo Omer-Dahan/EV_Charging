@@ -2,7 +2,7 @@ import { seal, unseal } from "./mac.ts";
 
 export interface Claims {
   v: 1;
-  /** `iid:<installId>`, later also `tg:<id>`. */
+  /** `iid:<installId>` or `tg:<id>`. */
   sub: string;
   iat: number;
   exp: number;
