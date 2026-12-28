@@ -93,3 +93,10 @@ Two weeks after a release, check who gets in and why the rest are refused:
 ```sh
 npx wrangler d1 execute ev-api --remote --command "SELECT name, SUM(n) FROM daily_counter WHERE name LIKE 'ok|%' OR name LIKE 'no|%' GROUP BY name ORDER BY 2 DESC"
 ```
+
+## v1 freeze
+
+- date: 2026-12-28
+- sha256 of `webapp/stations.json`: `74f613afd1b139bb06b540ed40a3da8ea10c8557ccfe0b24f4a9975c3b695651`
+- The feed on `maps.bubbleindex.us.kg` is retired 60 days after the production release date, with the owner.
+- production release: pending
