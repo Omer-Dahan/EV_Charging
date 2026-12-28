@@ -75,3 +75,6 @@ data/manual_stations.json
 !worker/package-lock.json
 worker/.dev.vars
 .wrangler/
+
+# The station file is served by ev-api and is never published
+webapp/stations.json
