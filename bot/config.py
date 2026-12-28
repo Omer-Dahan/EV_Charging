@@ -2,7 +2,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field, field_validator
 from typing import Optional, Any
 
-from bot.hosts import WEBAPP_URL  # noqa: F401
+from bot.hosts import PLAY_STORE_URL, WEBAPP_URL  # noqa: F401
 
 
 class Settings(BaseSettings):

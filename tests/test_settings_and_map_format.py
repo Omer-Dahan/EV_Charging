@@ -5,11 +5,10 @@ import sqlite3
 import tempfile
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
-from urllib.parse import parse_qs, urlparse
 
-from telethon.tl.types import KeyboardButtonWebView
+from telethon.tl.types import KeyboardButtonUrl
 
-from bot.config import WEBAPP_URL
+from bot.config import PLAY_STORE_URL
 
 from bot.handlers.location import execute_search, send_map_image
 from bot.handlers.settings import _render_main_text, register_handlers as register_settings_handlers
@@ -20,6 +19,8 @@ from bot.keyboards.inline import (
     trip_map_keyboard,
     webapp_map_url,
     webapp_trip_url,
+    welcome_keyboard,
+    station_card_keyboard,
 )
 from bot.storage.users_db import (
     UserSettings,
@@ -464,7 +465,7 @@ class TestMapSendingFormat(unittest.IsolatedAsyncioTestCase):
         map_msg_text = event.respond.call_args_list[1][0][0]
         self.assertIn("מפת העמדות באזור", map_msg_text)
         map_buttons = event.respond.call_args_list[1][1]["buttons"]
-        self.assertIn("lat=32.0853", map_buttons[0][0].url)
+        self.assertEqual(map_buttons[0][0].url, PLAY_STORE_URL)
 
     async def test_execute_search_respects_user_map_format(self):
         chat_id = 444
@@ -488,71 +489,35 @@ class TestMapSendingFormat(unittest.IsolatedAsyncioTestCase):
 
 
 class TestInteractiveMapLink(unittest.TestCase):
-    def test_webapp_map_url_includes_coordinates(self):
-        url = webapp_map_url(32.0853, 34.7818)
-        self.assertTrue(url.startswith(WEBAPP_URL + "?"))
-        query = parse_qs(urlparse(url).query)
-        self.assertEqual(query["lat"], ["32.0853"])
-        self.assertEqual(query["lng"], ["34.7818"])
+    def assert_play_button(self, button):
+        self.assertIsInstance(button, KeyboardButtonUrl)
+        self.assertEqual(button.url, PLAY_STORE_URL)
+        self.assertEqual(button.text, "⬇️ להורדת האפליקציה")
 
-    def test_webapp_map_url_without_coordinates(self):
-        self.assertEqual(webapp_map_url(), WEBAPP_URL)
-        self.assertEqual(webapp_map_url(32.0853, None), WEBAPP_URL)
+    def test_map_url_is_the_play_listing(self):
+        self.assertEqual(webapp_map_url(), PLAY_STORE_URL)
 
-    def test_interactive_map_keyboard_is_webview_in_private(self):
-        button = interactive_map_keyboard(32.0853, 34.7818, is_private=True)[0][0]
-        self.assertIsInstance(button, KeyboardButtonWebView)
-        self.assertIn("lng=34.7818", button.url)
+    def test_trip_url_is_the_play_listing(self):
+        self.assertEqual(webapp_trip_url(), PLAY_STORE_URL)
 
-    def test_interactive_map_keyboard_falls_back_to_url_in_groups(self):
-        """טלגרם דוחה כפתורי web_app בקבוצות, ולכן שם נשלח כפתור URL רגיל."""
-        button = interactive_map_keyboard(32.0853, 34.7818, is_private=False)[0][0]
-        self.assertNotIsInstance(button, KeyboardButtonWebView)
-        self.assertIn("lat=32.0853", button.url)
+    def test_interactive_map_keyboard_in_private(self):
+        self.assert_play_button(interactive_map_keyboard(32.0853, 34.7818, is_private=True)[0][0])
 
+    def test_interactive_map_keyboard_in_groups(self):
+        self.assert_play_button(interactive_map_keyboard(32.0853, 34.7818, is_private=False)[0][0])
 
-class TestTripMapLink(unittest.TestCase):
-    origin = (32.0853, 34.7818)
-    destination = (29.5577, 34.9519)
+    def test_trip_map_keyboard_in_private(self):
+        self.assert_play_button(trip_map_keyboard((32.0, 34.0), (29.0, 34.0), is_private=True)[0][0])
 
-    def test_webapp_trip_url_carries_origin_and_destination(self):
-        url = webapp_trip_url(self.origin, self.destination)
-        self.assertTrue(url.startswith(WEBAPP_URL + "?"))
-        query = parse_qs(urlparse(url).query)
-        self.assertEqual(query["from_lat"], ["32.0853"])
-        self.assertEqual(query["from_lng"], ["34.7818"])
-        self.assertEqual(query["to_lat"], ["29.5577"])
-        self.assertEqual(query["to_lng"], ["34.9519"])
+    def test_trip_map_keyboard_in_groups(self):
+        self.assert_play_button(trip_map_keyboard((32.0, 34.0), (29.0, 34.0), is_private=False)[0][0])
 
-    def test_trip_url_carries_the_stops_and_vehicle_the_plan_used(self):
-        plan = {
-            "car_params": {
-                "real_range_km": 350.0, "consumption_kwh_per_100km": 18.0,
-                "safety_margin_percent": 10.0, "battery_percent": 55.0,
-            },
-            "stops": [
-                {"station": {"id": 2196}, "distance_from_origin_km": 140.04},
-                {"station": {"id": 77}, "distance_from_origin_km": 301.5},
-            ],
-        }
-        query = parse_qs(urlparse(webapp_trip_url(self.origin, self.destination, plan)).query)
-        self.assertEqual(query["stops"], ["2196:140.0,77:301.5"])
-        self.assertEqual(query["range"], ["350.0"])
-        self.assertEqual(query["battery"], ["55.0"])
-        self.assertEqual(query["margin"], ["10.0"])
-        self.assertEqual(query["consumption"], ["18.0"])
-        button = trip_map_keyboard(self.origin, self.destination, plan=plan)[0][0]
-        self.assertIn("stops=2196%3A140.0%2C77%3A301.5", button.url)
+    def test_welcome_keyboard_map_button(self):
+        self.assert_play_button(welcome_keyboard()[1][0])
 
-    def test_trip_map_keyboard_is_webview_in_private(self):
-        button = trip_map_keyboard(self.origin, self.destination, is_private=True)[0][0]
-        self.assertIsInstance(button, KeyboardButtonWebView)
-        self.assertIn("from_lat=32.0853", button.url)
-
-    def test_trip_map_keyboard_falls_back_to_url_in_groups(self):
-        button = trip_map_keyboard(self.origin, self.destination, is_private=False)[0][0]
-        self.assertNotIsInstance(button, KeyboardButtonWebView)
-        self.assertIn("to_lat=29.5577", button.url)
+    def test_station_card_map_button(self):
+        rows = station_card_keyboard(1, 0, 1, 32.0, 34.0, user_lat=32.1, user_lng=34.1)
+        self.assert_play_button(rows[3][0])
 
 
 if __name__ == "__main__":

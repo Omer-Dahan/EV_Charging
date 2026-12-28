@@ -15,11 +15,11 @@ import tempfile
 import time
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
-from urllib.parse import parse_qs, urlparse
 
 from telethon import events
 
 from bot import main
+from bot.config import PLAY_STORE_URL
 from bot.handlers import callbacks, location, trip
 from bot.states import UserSession, user_states
 
@@ -621,11 +621,7 @@ class TestTripMapFollowsMapFormat(TripFlowTestCase):
         kwargs = event.respond.await_args.kwargs
         self.assertNotIn("file", kwargs)
         self.assertEqual(event.respond.await_args.args[0], trip.TRIP_MAP_LINK_MESSAGE)
-        query = parse_qs(urlparse(kwargs["buttons"][0][0].url).query)
-        self.assertEqual(query["from_lat"], ["32.0"])
-        self.assertEqual(query["from_lng"], ["34.8"])
-        self.assertEqual(query["to_lat"], ["29.5"])
-        self.assertEqual(query["to_lng"], ["34.9"])
+        self.assertEqual(kwargs["buttons"][0][0].url, PLAY_STORE_URL)
         # אותו שדה כמו בתמונה, כדי ש-_clear_trip_map ימחק גם הודעת קישור
         self.assertEqual(self.session.trip_map_msg_id, 42)
 

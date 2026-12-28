@@ -110,8 +110,7 @@ async def show_map_format(event: events.CallbackQuery.Event) -> None:
     user_settings = await get_user_settings(chat_id, app_settings.users_db_path)
     await event.edit(
         "🗺️ <b>איך לקבל את המפה אחרי חיפוש?</b>\n\n"
-        "• <b>מפה אינטראקטיבית:</b> קישור למפה חיה עם כל העמדות, סינון, חיפוש ותכנון נסיעה. "
-        "נפתחת ממורכזת על אזור החיפוש (מומלץ).\n"
+        "• <b>מפה אינטראקטיבית:</b> האפליקציה עברה לחנות, שם היא מתעדכנת.\n"
         "• <b>קובץ (Document):</b> תמונת מפה סטטית ללא דחיסה, באיכות וחדות מקסימלית (קובץ להורדה/פתיחה).\n"
         "• <b>תמונה (Photo):</b> תמונת מפה סטטית שמוצגת מיד בצ'אט (נדחסת מעט ע\"י טלגרם).",
         buttons=map_format_keyboard(user_settings.map_format),

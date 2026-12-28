@@ -1,70 +1,29 @@
 from typing import Optional
-from urllib.parse import urlencode
 
 from telethon.tl.custom import Button
-from telethon.tl.types import KeyboardButtonWebView
 
-from bot.config import WEBAPP_URL
+from bot.config import PLAY_STORE_URL
 from bot.services.formatter import CONNECTOR_DISPLAY, SPEED_DISPLAY, format_price
 
 
-def webapp_map_url(lat: float = None, lng: float = None) -> str:
-    """כתובת המפה האינטראקטיבית. עם lat/lng המפה נפתחת ממורכזת על נקודת החיפוש."""
-    if lat is None or lng is None:
-        return WEBAPP_URL
-    return f"{WEBAPP_URL}?{urlencode({'lat': lat, 'lng': lng})}"
+def webapp_map_url() -> str:
+    """היעד של כפתורי המפה: דף האפליקציה בחנות Play."""
+    return PLAY_STORE_URL
 
 
-def webapp_trip_url(
-    origin: tuple[float, float],
-    destination: tuple[float, float],
-    plan: Optional[dict] = None,
-) -> str:
-    """כתובת המפה עם פרמטרי מסלול. ה-WebApp נפתח ישירות בטאב תכנון הנסיעה,
-    ממלא את שדות המוצא והיעד ומחשב את המסלול בעצמו.
-
-    עם plan (התוכנית שהבוט חישב) נוספים גם העצירות שלו (stops=id:km,...) ופרטי הרכב
-    (range/consumption/margin/battery), כדי שהמפה תצייר את אותן עצירות שבטקסט ולא
-    תתכנן מחדש עם ברירות המחדל שלה."""
-    params = {
-        "from_lat": origin[0],
-        "from_lng": origin[1],
-        "to_lat": destination[0],
-        "to_lng": destination[1],
-    }
-    if plan is not None:
-        car = plan.get("car_params") or {}
-        for key, name in (
-            ("real_range_km", "range"),
-            ("consumption_kwh_per_100km", "consumption"),
-            ("safety_margin_percent", "margin"),
-            ("battery_percent", "battery"),
-        ):
-            if car.get(key) is not None:
-                params[name] = car[key]
-        params["stops"] = ",".join(
-            f"{stop['station']['id']}:{stop['distance_from_origin_km']:.1f}"
-            for stop in plan.get("stops") or []
-            if stop["station"].get("id") is not None
-        )
-    return f"{WEBAPP_URL}?{urlencode(params)}"
+def webapp_trip_url() -> str:
+    """היעד של כפתור מפת המסלול: אותו דף אפליקציה בחנות Play."""
+    return PLAY_STORE_URL
 
 
-def _webapp_button(text: str, url: str, is_private: bool = True):
-    """כפתור אינליין שפותח את המפה האינטראקטיבית.
-
-    בצ'אט פרטי - כפתור web_app (KeyboardButtonWebView) שפותח את המפה בתוך טלגרם.
-    בקבוצות - טלגרם אוסרת כפתורי web_app (BUTTON_TYPE_INVALID), אז נופלים לכפתור
-    URL רגיל שפותח את אותה מפה בדפדפן החיצוני.
-    """
-    if is_private:
-        return KeyboardButtonWebView(text, url)
+def _webapp_button(text: str, url: str):
+    """כפתור URL רגיל, זהה בצ'אט פרטי ובקבוצות."""
     return Button.url(text, url)
 
 
 def interactive_map_keyboard(lat: float, lng: float, is_private: bool = True) -> list:
     """המקלדת שמחליפה את תמונת המפה כשהמשתמש בחר בפורמט "מפה אינטראקטיבית"."""
-    return [[_webapp_button("🗺️ פתיחת המפה", webapp_map_url(lat, lng), is_private=is_private)]]
+    return [[_webapp_button("⬇️ להורדת האפליקציה", webapp_map_url())]]
 
 
 def trip_map_keyboard(
@@ -75,7 +34,7 @@ def trip_map_keyboard(
 ) -> list:
     """המקלדת שמחליפה את תמונת מפת המסלול כשהמשתמש בחר בפורמט "מפה אינטראקטיבית"."""
     return [[
-        _webapp_button("🗺️ פתיחת מפת המסלול", webapp_trip_url(origin, destination, plan), is_private=is_private)
+        _webapp_button("⬇️ להורדת האפליקציה", webapp_trip_url())
     ]]
 
 
@@ -136,7 +95,7 @@ def station_card_keyboard(
     ]
     rows.insert(
         3,
-        [_webapp_button("🗺️ מפת עמדות", webapp_map_url(user_lat, user_lng), is_private=is_private)],
+        [_webapp_button("⬇️ להורדת האפליקציה", webapp_map_url())],
     )
     return rows
 
@@ -145,7 +104,7 @@ def welcome_keyboard(is_private: bool = True) -> list:
     rows = [
         [Button.inline("📍 שיתוף מיקום GPS", data=b"loc:request")],
     ]
-    rows.append([_webapp_button("🗺️ מפת עמדות", webapp_map_url(), is_private=is_private)])
+    rows.append([_webapp_button("⬇️ להורדת האפליקציה", webapp_map_url())])
     rows.append([Button.inline("⚙️ הגדרות", data=b"settings:main")])
     rows.append([
         Button.url("📢 ערוץ עדכונים", "https://t.me/YD_IL_BOTS"),

@@ -75,7 +75,7 @@ MAP_CAPTION = (
 )
 INTERACTIVE_MAP_MESSAGE = (
     "🗺️ <b>מפת העמדות באזור</b>\n"
-    "הכפתור פותח מפה חיה, ממורכזת על אזור החיפוש, עם כל העמדות, סינון וחיפוש."
+    "האפליקציה עברה לחנות, שם היא מתעדכנת."
 )
 
 
@@ -191,7 +191,7 @@ async def send_map_image(
 
 
 async def send_interactive_map(event, lat: float, lng: float, is_private: bool = True) -> None:
-    """שולח קישור למפה האינטראקטיבית במקום תמונה סטטית, ממורכז על נקודת החיפוש."""
+    """שולח קישור לאפליקציה בחנות Play במקום תמונת מפה סטטית."""
     try:
         await event.respond(
             INTERACTIVE_MAP_MESSAGE,
